@@ -3634,6 +3634,60 @@ export const INITIAL_NODES: AnyNode[] = [
       "2026-08-19 auto-update: arXiv ID 2608.14502 ('Universal Thermodynamic Interatomic Potentials for Crystalline Materials', submitted 2026-08-14), title, abstract, author list (Juno Nam, Bowen Deng, Xiaochen Du, Luis Barroso-Luque, Benjamin Kurt Miller, Rafael Gomez-Bombarelli; recorded as 'Nam et al. (MIT / Meta FAIR)') and the TIP / TIP[UMA] naming corroborated across multiple independent web-search passes; direct arXiv/mirror fetch blocked by network egress policy, so full text was not read. No public code repository found at review time (searched learningmatter-mit org; paperUrl only). TIP is a thermodynamic modeling layer built on the UMA universal potential (edge uma -> tip); supportsCharges/supportsSpins left null (unknown) since the paper focuses on crystalline thermodynamics rather than charge/spin conditioning. frameworks/license left unset pending confirmation. 2026-09-05 re-verification during PR consolidation: title, submission date (2026-08-14) and the full author list (Juno Nam, Bowen Deng, Xiaochen Du, Luis Barroso-Luque, Benjamin Kurt Miller, Rafael Gomez-Bombarelli) re-confirmed; still no public code repository found, so githubUrl remains absent.",
   },
   {
+    id: "ilmlip",
+    type: "node",
+    category: "Equivariant",
+    label: "ILMlip",
+    year: 2026,
+    author: "Jonas Hänseroth, Christian Dreßler (TU Ilmenau)",
+    x: 9900,
+    y: 150,
+    desc:
+      "Fast, universal E(3)-equivariant conservative message-passing potential in six sizes (XS–XXL, ~1.4e5–2.8e7 params), pretrained on OMat24/sAlex/MPtrj (+OMol25 for charge/spin); throughput-optimized for empirical-potential-speed MD via JAX/C++, LAMMPS and i-PI.",
+    githubUrl: "https://github.com/jhaens/ilmlip",
+    paperUrl: "https://arxiv.org/abs/2611.33538",
+    isNew: true,
+    coverage: ["general materials", "inorganic solids", "molecules"],
+    useCases: ["universal MLIP", "large-scale MD", "high-throughput materials simulation"],
+    properties: ["energy", "forces", "stress"],
+    frameworks: ["ASE", "LAMMPS"],
+    license: "PolyForm Noncommercial 1.0.0",
+    maintenance: "active",
+    lastReviewed: "2026-11-29",
+    trainingData: ["OMat24", "sAlex", "MPtrj", "OMol25", "MatPES", "SOLID-ACID-0"],
+    trainedDatasets: ["omat24", "salex", "mptrj", "omol25", "matpes"],
+    tags: ["equivariant", "message-passing", "E(3)", "high-throughput", "charge conditioning", "spin", "foundation model"],
+    supportsCharges: true,
+    supportsSpins: true,
+    elementsCovered: "all elements spanned by the OMat24 / sAlex / MPtrj / OMol25 / MatPES training data",
+    equivariance: "constrained",
+    architecture: "gnn",
+    entityType: "model_family",
+    architectureFamily: "ILMlip (E(3)-equivariant message-passing)",
+    trainingScope: "universal_foundation",
+    isFoundationModel: true,
+    hasFoundationVariant: true,
+    foundationModelEvidence:
+      "Universal, pretrained-and-fine-tunable potential released in six sizes (XS–XXL) spanning the chemistry of OMat24/sAlex/MPtrj (inorganic), OMol25 (molecules, with charge/spin), MatPES and SOLID-ACID-0; the public GitHub repo (jhaens/ilmlip) describes 'fast universal interatomic potentials, pretrained on large datasets and fine-tunable on material specific data' (arXiv 2611.33538).",
+    accuracyEvidence:
+      "Developer-reported (arXiv 2611.33538 abstract, surfaced via web search; direct arXiv fetch egress-blocked): the six sizes reach Matbench Discovery F1 scores of ~0.75–0.91, with the largest within ~0.03 of the current leader; the authors state it is not the most accurate universal potential. No independent benchmark tier assessed.",
+    speedEvidence:
+      "Developer-reported (arXiv 2611.33538 abstract, via web search): run through ASE on a single GPU the models run MD up to ~10^3x faster than MACE (medium) and up to ~5x faster than NEP89 and DPA-4.1C (e.g. ~920x over MACE-OMAT-0 medium on a 104-atom MD run). No independent timing performed.",
+    chargeSpinEvidence:
+      "The public GitHub README (jhaens/ilmlip, checked 2026-11-29) states molecules with charge and spin are supported via the OMol25 dataset.",
+    licenseEvidence:
+      "The jhaens/ilmlip README states code and model files are released under PolyForm Noncommercial 1.0.0 (commercial use requires contacting the authors), checked 2026-11-29.",
+    verificationStatus: "partially_verified",
+    verifiedSources: [
+      "https://arxiv.org/abs/2611.33538",
+      "https://github.com/jhaens/ilmlip",
+    ],
+    lastVerifiedDate: "2026-11-29",
+    verifiedBy: "llm_assisted",
+    evidenceNotes:
+      "2026-11-29 auto-update: arXiv ID 2611.33538 ('ILMlip: fast and universal machine-learning interatomic potentials', submitted 2026-11-24), title, authors (Jonas Hänseroth, Christian Dreßler, TU Ilmenau) and the ILMlip model name corroborated across multiple independent web-search passes; the public GitHub repo jhaens/ilmlip (description 'Fast and universal machine-learning interatomic potentials') confirms pretrained sizes XS–XXL, training data (OMat24/sAlex/MPtrj inorganic; OMol25 molecules with charge/spin; MatPES at PBE and r2SCAN; SOLID-ACID-0), fine-tuning modes (full/LoRA/multi-head/WiSE) and ASE (JAX-GPU, C++-CPU)/LAMMPS interfaces. Direct arXiv/mirror fetch blocked by network egress policy, so quantitative accuracy/throughput figures come from search-surfaced abstract text, not the full paper. Charge/spin recorded true (OMol25-conditioned molecular support per README); numElements left unset (exact element count not stated — prefer unknown over guessing). SOLID-ACID-0 not yet in the dataset registry, so it is recorded in free-form trainingData only.",
+  },
+  {
     id: "mgnn",
     type: "node",
     category: "Invariant",
@@ -6166,6 +6220,9 @@ export const INITIAL_EDGES: Edge[] = [
   { from: "nequip", to: "nequip_oam", label: "OAM foundation", description: "NequIP-OAM is a foundation-scale trained instantiation of the NequIP E(3)-equivariant message-passing architecture, pretrained on OMat24 and fine-tuned on MPtrj + sAlex by the same Kozinsky/mir-group; the architecture is unchanged, the contribution is a fast, accurate universal foundation potential.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2607.28461", edgeNotes: "Abstract/snippet-level: arXiv 2607.28461 (Kavanagh et al., mir-group) presents foundation potentials 'in the NequIP and Allegro equivariant MLIP architectures'; NequIP-OAM-L/XL model cards on nequip.net and Matbench Discovery. Same group, same architecture — direct trained-variant descent. Full paper not read (arXiv/nequip.net egress-blocked)." },
   { from: "allegro", to: "allegro_oam", label: "OAM foundation", description: "Allegro-OAM is a foundation-scale trained instantiation of the strictly-local Allegro E(3)-equivariant architecture, pretrained on OMat24 and fine-tuned on MPtrj + sAlex by the same mir-group; the architecture is unchanged, the contribution is a scalable universal foundation potential for large-scale parallel MD.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2607.28461", edgeNotes: "Abstract/snippet-level: arXiv 2607.28461 (Kavanagh et al., mir-group) presents foundation potentials in the NequIP and Allegro architectures; Allegro-OAM-L model card on nequip.net / Matbench Discovery. Same group, same architecture — direct trained-variant descent. Full paper not read (arXiv/nequip.net egress-blocked)." },
   { from: "nequip_oam", to: "allegro_oam", label: "Same release", dashed: true, description: "NequIP-OAM and Allegro-OAM are the message-passing and strictly-local members of the same OAM foundation-potential family released together in arXiv 2607.28461, sharing training data (OMat24 → MPtrj + sAlex) and the fast-and-accurate foundation-model goal.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2607.28461", edgeNotes: "Same paper/release (mir-group foundation potentials, nequip.net / Zenodo 16980200); sibling foundation models differing only in NequIP message-passing vs Allegro strict-locality backbone. Snippet-level corroboration; full paper not read (egress-blocked)." },
+  // ILMlip (2026): throughput-optimized universal E(3)-equivariant foundation potential
+  { from: "nequip", to: "ilmlip", label: "Equivariant MP lineage", description: "ILMlip is a conservative E(3)-equivariant message-passing potential in the NequIP-style equivariant-GNN tradition, re-engineered component-by-component for throughput while keeping the equivariant message-passing formulation.", edgeConfidence: "probable", edgeNotes: "Abstract/README-level (arXiv 2611.33538): ILMlip is described as an equivariant conservative message-passing potential; shares the E(3)-equivariant message-passing paradigm pioneered by NequIP. Family resemblance, not an explicit descent claim — kept probable. Direct arXiv fetch egress-blocked." },
+  { from: "dpa4c", to: "ilmlip", label: "Empirical-potential-speed universal MD", dashed: true, description: "ILMlip and DPA4C share the goal of running universal foundation-potential MD at near-empirical-potential throughput; ILMlip benchmarks its speed against DPA-4.1C (reporting up to ~5x faster) and spans overlapping OMat24/MatPES/OMol25 chemistry.", edgeConfidence: "speculative", edgeNotes: "Abstract-level (arXiv 2611.33538): ILMlip explicitly benchmarks throughput against DPA-4.1C and targets the same empirical-potential-speed universal-MD goal; peer/benchmark relationship from different groups, not descent — kept speculative/dashed." },
   // GPTFF-mol (2026): organic-molecule graph-transformer force field
   { from: "ani", to: "gptff_mol", label: "Organic FF baseline", description: "GPTFF-mol targets the same organic-molecule regime as ANI-2x (H/C/N/O/S/Cl small molecules), using it as the reference baseline; its abstract reports lower force error than ANI-2x on the OpenGEM26 benchmark.", edgeConfidence: "probable", edgeSource: "https://arxiv.org/abs/2607.21369", edgeNotes: "Abstract-level (2026-07-28): GPTFF-mol (arXiv:2607.21369) explicitly benchmarks against and reports superior forces to ANI-2x on organic molecules; shared H/C/N/O/S/Cl chemistry. Comparison, not descent — kept probable. Direct arXiv fetch blocked by egress policy." },
   { from: "gptff_mol", to: "mace_off", label: "Organic molecular FF peers", dashed: true, description: "Concurrent transferable organic-molecule potentials: GPTFF-mol is a graph-transformer direct-force model trained on the OpenGEM26 optimization-trajectory dataset, while MACE-OFF is an E(3)-equivariant organic force field; parallel efforts rather than a descent.", edgeConfidence: "speculative", edgeNotes: "Abstract-level (2026-07-28): both are organic-molecule MLIPs over H/C/N/O(/S/Cl)-type chemistry from different groups; no descent claimed, kept speculative/dashed." },
