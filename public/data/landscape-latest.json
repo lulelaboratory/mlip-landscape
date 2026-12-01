@@ -8230,6 +8230,138 @@
       "licenseEvidence": "DPA4C is released within DeePMD-kit (from v3.2.0), which is licensed LGPL-3.0 (github.com/deepmodeling/deepmd-kit).",
       "benchmarkContext": "Accuracy-throughput frontier across OMat24/MatPES/OMol25 chemistry, compared against MACE-Omat and the fastest existing universal MLIPs.",
       "evidenceNotes": "2026-08-24 auto-update: arXiv ID 2608.19041 ('Universal Machine-learning Molecular Dynamics at the Speed of Empirical Potentials', submitted 2026-08-19), title, authors (Tiancheng Li, Jianming Xue, Linfeng Zhang, Duo Zhang, Han Wang) and model name DPA4C corroborated across multiple independent web-search passes. The public DeePMD-kit v3.2.0 release notes (github.com/deepmodeling/deepmd-kit/releases/tag/v3.2.0, published 2026-08-19) confirm DPA4C as a 'compact, strictly local and compressible model optimized for high-throughput and large-scale molecular dynamics, with graph-native execution, fused CUDA inference, native-spin support, and charge/multiplicity conditioning.' Direct arXiv/ar5iv/HF fetch was blocked by network egress policy, so quantitative accuracy/throughput figures come from search-surfaced abstract text rather than the full paper. numElements/exact element count left unset pending confirmation; usesAttention/longRange left unset to avoid guessing whether the compressed variant retains DPA4's EMFA attention."
+    },
+    {
+      "id": "omni_p3x",
+      "type": "node",
+      "category": "Descriptor",
+      "label": "OMNI-P3x",
+      "year": 2026,
+      "author": "Martyka, Jankowska & Dral (Xiamen University)",
+      "x": 5140,
+      "y": 750,
+      "desc": "Universal neural network potential for large-scale computational photochemistry, built on the AIMNet2 architecture and its pretrained weights. Encodes the electronic state at the input to condition the network on a chosen state and predicts state-specific neural partial charges, energies, gradients, dipole moments and oscillator strengths as a four-member ensemble across CHNO reactions.",
+      "githubUrl": "https://github.com/dralgroup/mlatom",
+      "paperUrl": "https://arxiv.org/abs/2611.32133",
+      "isNew": true,
+      "coverage": [
+        "organic molecules",
+        "excited states",
+        "photochemistry"
+      ],
+      "useCases": [
+        "UV/vis spectra",
+        "excited-state dynamics",
+        "photochemical workflows"
+      ],
+      "license": "MIT",
+      "maintenance": "active",
+      "lastReviewed": "2026-12-01",
+      "properties": [
+        "energy",
+        "forces",
+        "dipole"
+      ],
+      "frameworks": [
+        "ASE"
+      ],
+      "trainingData": [
+        "AIMNet2 base weights",
+        "excited-state reference data"
+      ],
+      "tags": [
+        "excited states",
+        "photochemistry",
+        "ensemble",
+        "charge-aware"
+      ],
+      "supportsCharges": true,
+      "supportsSpins": false,
+      "elementsCovered": "H, C, N, O (CHNO organic photochemistry)",
+      "equivariance": "invariant",
+      "architecture": "gnn",
+      "usesAttention": false,
+      "longRange": true,
+      "verificationStatus": "partially_verified",
+      "verifiedSources": [
+        "https://arxiv.org/abs/2611.32133",
+        "https://github.com/dralgroup/mlatom/releases/tag/v3.28.0"
+      ],
+      "lastVerifiedDate": "2026-12-01",
+      "verifiedBy": "llm_assisted",
+      "entityType": "trained_model",
+      "architectureFamily": "AIMNet (atoms-in-molecules message-passing network)",
+      "trainingScope": "universal_foundation",
+      "evidenceNotes": "arXiv 2611.32133 (Martyka, Jankowska, Dral, submitted 2026-11-24) 'OMNI-P3x universal neural network potential for large-scale computational photochemistry workflows' confirms: built on the AIMNet2 architecture and its pretrained weights, electronic-state-conditioned input, a four-member ensemble predicting energies/gradients/dipole moments/oscillator strengths and state-specific neural partial charges, evaluated over 679 CHNO reactions (WTMAD-2 ~10-21 kcal/mol depending on reference level; weaker on Rydberg excitations, MAE 1.32 eV). Distributed via MLatom (release 3.28.0, github.com/dralgroup/mlatom). Direct arXiv fetch egress-blocked; details from search-surfaced abstract/HTML. Element coverage inferred as CHNO from the 679 CHNO-reaction benchmark; exact numElements not stated so left unset. supportsSpins left false (state conditioning encodes electronic state, not spin multiplicity).",
+      "isFoundationModel": true,
+      "foundationModelEvidence": "Paper title and abstract describe it as a universal neural network potential for molecular excited states across CHNO photochemistry (arXiv 2611.32133); the excited-state successor to OMNI-P1/OMNI-P2x in the MLatom ecosystem."
+    },
+    {
+      "id": "ilmlip",
+      "type": "node",
+      "category": "Equivariant",
+      "label": "ILMlip",
+      "year": 2026,
+      "author": "Hänseroth & Dreßler (TU Ilmenau)",
+      "x": 9900,
+      "y": 150,
+      "desc": "Speed-focused family of universal, conservative message-passing MLIPs in six sizes (XS-XXL, 1.4e5-2.8e7 parameters) pretrained on inorganic materials, molecules with charge and spin, and solid acids. Trades peak accuracy for throughput, running MD up to ~1000x faster than message-passing potentials like MACE on one GPU while reaching F1 0.75-0.91 on Matbench Discovery. Runs via ASE (JAX/GPU, C++/CPU) and LAMMPS.",
+      "githubUrl": "https://github.com/jhaens/ilmlip",
+      "paperUrl": "https://arxiv.org/abs/2611.33538",
+      "isNew": true,
+      "coverage": [
+        "inorganic materials",
+        "molecules",
+        "solid acids"
+      ],
+      "useCases": [
+        "large-scale MD",
+        "high-throughput screening"
+      ],
+      "license": "PolyForm Noncommercial 1.0.0",
+      "maintenance": "active",
+      "lastReviewed": "2026-12-01",
+      "properties": [
+        "energy",
+        "forces",
+        "stress"
+      ],
+      "frameworks": [
+        "ASE",
+        "LAMMPS"
+      ],
+      "trainingData": [
+        "materials",
+        "molecules",
+        "solid acids"
+      ],
+      "tags": [
+        "speed-optimized",
+        "universal",
+        "message-passing",
+        "charge-aware",
+        "spin-aware"
+      ],
+      "supportsCharges": true,
+      "supportsSpins": true,
+      "elementsCovered": "broad periodic-table coverage (inorganic materials, molecules, solid acids); exact element list not stated",
+      "equivariance": "constrained",
+      "architecture": "gnn",
+      "usesAttention": false,
+      "longRange": false,
+      "verificationStatus": "partially_verified",
+      "verifiedSources": [
+        "https://arxiv.org/abs/2611.33538",
+        "https://github.com/jhaens/ilmlip"
+      ],
+      "lastVerifiedDate": "2026-12-01",
+      "verifiedBy": "llm_assisted",
+      "entityType": "model_family",
+      "architectureFamily": "equivariant conservative message-passing (ILMlip)",
+      "trainingScope": "universal_foundation",
+      "evidenceNotes": "arXiv 2611.33538 (Jonas Hänseroth, Christian Dreßler, submitted 2026-11-24) 'ILMlip: fast and universal machine-learning interatomic potentials' and the public repo github.com/jhaens/ilmlip confirm: equivariant conservative message-passing potentials in six sizes (XS-XXL, 1.4e5-2.8e7 params) pretrained on inorganic materials, molecules with charge and spin, and solid acids; MD up to ~1e3x faster than MACE (medium) via ASE on one GPU; F1 0.75-0.91 on Matbench Discovery; ASE (JAX/GPU, C++/CPU) and LAMMPS ML-IAP backends; PolyForm Noncommercial 1.0.0 license. Direct arXiv fetch egress-blocked; architecture/speed/accuracy figures from search-surfaced abstract and the GitHub README. Exact element list not published, so numElements left unset. supportsCharges/supportsSpins true per 'molecules with charge and spin' pretraining.",
+      "isFoundationModel": true,
+      "foundationModelEvidence": "Paper presents ILMlip as universal (foundation-style) potentials pretrained across materials, molecules and solid acids, benchmarked on Matbench Discovery with F1 0.75-0.91 (arXiv 2611.33538)."
     }
   ],
   "groups": [
@@ -10008,6 +10140,33 @@
       "edgeConfidence": "verified",
       "edgeSource": "https://arxiv.org/abs/2608.14502",
       "edgeNotes": "Snippet-level (2026-08-19): the TIP paper (arXiv 2608.14502) abstract states the implementation TIP[UMA] uses the universal potential UMA; corroborated across multiple independent web-search passes. Direct arXiv fetch blocked by network egress policy."
+    },
+    {
+      "from": "aimnet2",
+      "to": "omni_p3x",
+      "label": "Excited States",
+      "description": "OMNI-P3x is built directly on the AIMNet2 architecture and its pretrained weights, adding input-level electronic-state conditioning and state-specific heads (energies, gradients, dipoles, oscillator strengths, neural partial charges) for excited-state photochemistry.",
+      "edgeConfidence": "verified",
+      "edgeSource": "https://arxiv.org/abs/2611.32133",
+      "edgeNotes": "arXiv 2611.32133 abstract states OMNI-P3x's architecture is based on the AIMNet2 model and its pretrained weights (base model). Snippet-level; direct arXiv fetch egress-blocked."
+    },
+    {
+      "from": "omni_p2x",
+      "to": "omni_p3x",
+      "label": "OMNI-P series",
+      "dashed": true,
+      "description": "Successor in the Dral-group OMNI-P family of universal excited-state potentials; OMNI-P3x moves the series onto an AIMNet2 backbone and adds state-specific neural partial charges.",
+      "edgeConfidence": "speculative",
+      "edgeNotes": "Both are MLatom-ecosystem universal excited-state NNPs in the OMNI-P naming series (OMNI-P1 -> OMNI-P2x -> OMNI-P3x); OMNI-P3x switches its architecture base to AIMNet2 rather than ANI/MS-ANI, so the link is naming/lineage-level, not shared architecture."
+    },
+    {
+      "from": "mace",
+      "to": "ilmlip",
+      "label": "Faster alternative",
+      "dashed": true,
+      "description": "ILMlip positions itself as a speed-focused universal message-passing potential, benchmarking MD throughput (~1000x) and Matbench Discovery accuracy against message-passing potentials such as MACE.",
+      "edgeConfidence": "speculative",
+      "edgeNotes": "arXiv 2611.33538 compares ILMlip's speed and accuracy to MACE (medium); ILMlip is an independent equivariant conservative message-passing architecture, so this is a comparison/positioning link, not direct descent."
     }
   ]
 }
