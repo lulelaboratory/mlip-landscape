@@ -5815,6 +5815,60 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes:
       "2026-08-24 auto-update: arXiv ID 2608.19041 ('Universal Machine-learning Molecular Dynamics at the Speed of Empirical Potentials', submitted 2026-08-19), title, authors (Tiancheng Li, Jianming Xue, Linfeng Zhang, Duo Zhang, Han Wang) and model name DPA4C corroborated across multiple independent web-search passes. The public DeePMD-kit v3.2.0 release notes (github.com/deepmodeling/deepmd-kit/releases/tag/v3.2.0, published 2026-08-19) confirm DPA4C as a 'compact, strictly local and compressible model optimized for high-throughput and large-scale molecular dynamics, with graph-native execution, fused CUDA inference, native-spin support, and charge/multiplicity conditioning.' Direct arXiv/ar5iv/HF fetch was blocked by network egress policy, so quantitative accuracy/throughput figures come from search-surfaced abstract text rather than the full paper. numElements/exact element count left unset pending confirmation; usesAttention/longRange left unset to avoid guessing whether the compressed variant retains DPA4's EMFA attention.",
   },
+  {
+    id: "ilmlip",
+    type: "node",
+    category: "Invariant",
+    label: "ILMlip",
+    year: 2026,
+    author: "Hänseroth & Dreßler",
+    x: 3460,
+    y: 750,
+    desc:
+      "Fast universal MLIP that replaces MACE-style per-bond tensor products with a single message exchange plus a fixed element-pair lookup table, concentrating compute per atom; pretrained on OMat24/sAlex/MPtrj/MatPES/OMol25 and fine-tunable, runs MD in ASE and LAMMPS.",
+    githubUrl: "https://github.com/jhaens/ilmlip",
+    paperUrl: "https://arxiv.org/abs/2611.33538",
+    isNew: true,
+    coverage: ["general materials", "inorganic solids", "molecules"],
+    useCases: ["universal MLIP", "large-scale MD", "fine-tuning"],
+    properties: ["energy", "forces", "stress"],
+    frameworks: ["ASE", "LAMMPS"],
+    license: "PolyForm-Noncommercial-1.0.0",
+    maintenance: "active",
+    lastReviewed: "2026-12-03",
+    trainingData: ["OMat24", "sAlex", "MPTrj", "MatPES", "OMol25", "SOLID-ACID-0"],
+    trainedDatasets: ["omat24", "salex", "mptrj", "matpes", "omol25"],
+    tags: ["message-passing", "universal", "foundation model", "fast inference"],
+    supportsCharges: true,
+    supportsSpins: true,
+    elementsCovered: "broad periodic-table coverage (OMat24 / MPTrj / OMol25 chemistry)",
+    architecture: "gnn",
+    entityType: "model_family",
+    architectureFamily: "ILMlip",
+    trainingScope: "universal_foundation",
+    isFoundationModel: true,
+    hasFoundationVariant: true,
+    foundationModelEvidence:
+      "arXiv 2611.33538 ('ILMlip: fast and universal machine-learning interatomic potentials', Hänseroth & Dreßler, submitted 2026-11-24) and the github.com/jhaens/ilmlip README present a family of pretrained universal potentials in sizes XS-XXL, pretrained on large materials and molecular datasets (OMat24, sAlex, MPtrj, MatPES at PBE and r2SCAN, OMol25, SOLID-ACID-0) and fine-tunable on material-specific data.",
+    datasetEvidence:
+      "github.com/jhaens/ilmlip README lists pretrained models for inorganic materials (OMat24, sAlex, MPtrj), MatPES (PBE and r2SCAN), molecules with charge and spin (OMol25) and solid acids (SOLID-ACID-0). SOLID-ACID-0 is not yet in the dataset registry, so trainedDatasets links only the registered OMat24/sAlex/MPtrj/MatPES/OMol25 ids.",
+    chargeSpinEvidence:
+      "github.com/jhaens/ilmlip README describes pretrained models for 'molecules with charge and spin' trained on OMol25 (which carries per-system charge and spin), so charge/spin conditioning is supported in the molecular variants.",
+    speedEvidence:
+      "Developer-reported (arXiv 2611.33538 abstract, surfaced via web search; direct arXiv/HF fetch egress-blocked): through ASE on one GPU the model runs MD up to ~10^3x faster than state-of-the-art message-passing potentials such as MACE (medium) and up to ~5x faster than NEP89 and DPA-4.1C; fine-tuned to six materials the size-S model approaches the ab initio force errors of a fine-tuned MACE. No independent benchmark tier assessed, so speedTier/accuracyTier left unset.",
+    licenseEvidence:
+      "github.com/jhaens/ilmlip states code and model files are free for noncommercial use under the PolyForm Noncommercial License 1.0.0; commercial use requires contacting the author.",
+    verificationStatus: "partially_verified",
+    verifiedSources: [
+      "https://arxiv.org/abs/2611.33538",
+      "https://github.com/jhaens/ilmlip",
+      "https://github.com/jhaens/ilmlip-models",
+    ],
+    lastVerifiedDate: "2026-12-03",
+    verifiedBy: "llm_assisted",
+    evidenceNotes:
+      "2026-12-03 auto-update: arXiv ID 2611.33538 ('ILMlip: fast and universal machine-learning interatomic potentials', Hänseroth & Dreßler, submitted 2026-11-24) and the public repo github.com/jhaens/ilmlip (+ jhaens/ilmlip-models) corroborated across multiple independent web-search passes; README confirms pretrained XS-XXL models, Huber loss with ZBL repulsion, MD in ASE (JAX/GPU, C++/CPU) and LAMMPS, and fine-tuning (full, LoRA, multi-head+replay, WiSE). Category recorded as Invariant: the paper describes a message-passing potential with a single message exchange whose second layer forms no products of its own and whose element-pair chemistry is a fixed lookup table at inference, explicitly contrasted with MACE's per-bond equivariant tensor products — classified as invariant message-passing, not independently confirmed. Author institution left unqualified (the citation lists J. Hänseroth and C. Dreßler without an affiliation on the repo page). Direct arXiv/HF fetch blocked by network egress policy, so quantitative speed/accuracy figures come from search-surfaced abstract text; speed/accuracy tiers and element count left unset pending full-paper read.",
+  },
 ];
 
 export const INITIAL_EDGES: Edge[] = [
@@ -6174,4 +6228,7 @@ export const INITIAL_EDGES: Edge[] = [
   { from: "mace", to: "trace", label: "ACE family", dashed: true, description: "MACE and TRACE are sibling ACE-based potentials: MACE constructs higher-body-order messages from the ACE basis via equivariant message passing, while TRACE keeps ACE density correlations local and replaces inter-atomic message passing with cross-attention over fixed neighbour features.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: both build many-body interactions on the ACE density-correlation basis; TRACE explicitly avoids passing learned state between atoms (attention over fixed features), contrasting MACE's message passing. Sibling-only under ACE, no evidence TRACE descends from MACE." },
   // TIP (2026): thermodynamic free-energy layer over a universal potential
   { from: "uma", to: "tip", label: "Free energy", description: "TIP wraps a static-energy universal potential in a thermodynamically consistent Gibbs free-energy model; the demonstrated implementation TIP[UMA] uses UMA as the underlying potential, trained on free energies from quasi-harmonic to MD fidelity.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2608.14502", edgeNotes: "Snippet-level (2026-08-19): the TIP paper (arXiv 2608.14502) abstract states the implementation TIP[UMA] uses the universal potential UMA; corroborated across multiple independent web-search passes. Direct arXiv fetch blocked by network egress policy." },
+  // ILMlip (2026): fast universal message-passing potential with cheap lookup-table bonds
+  { from: "mace", to: "ilmlip", label: "Cheaper bonds", dashed: true, description: "ILMlip is positioned against MACE-style message passing: instead of per-bond equivariant tensor products on every coupling path, it uses a single message exchange whose second layer forms no products of its own and replaces element-pair chemistry with a fixed lookup table at inference, targeting ~10^3x faster MD.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level (arXiv 2611.33538, submitted 2026-11-24): the ILMlip paper explicitly contrasts its layers with message-passing potentials such as MACE and reports ~10^3x faster ASE/GPU MD than MACE (medium). Contrast/benchmark relationship, not descent — kept speculative/dashed. Direct arXiv fetch egress-blocked." },
+  { from: "nep89", to: "ilmlip", label: "Speed class", dashed: true, description: "ILMlip aims for the empirical-potential speed class occupied by NEP-family universal potentials: its paper benchmarks the pretrained ILMlip models directly against the NEP89 and DPA-4.1C architectures and reports up to ~5x faster MD.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level (arXiv 2611.33538): the ILMlip paper states the pretrained NEP89 and DPA-4.1C-AIR-OAM architectures are compared with the ILMlip models, reporting up to ~5x faster MD. Benchmark comparison across the fast-universal-MLIP frontier, not descent — kept speculative/dashed. Direct arXiv fetch egress-blocked." },
 ];
