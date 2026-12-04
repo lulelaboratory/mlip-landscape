@@ -198,6 +198,22 @@ The site serves these files at `/data/landscape-v<version>.json` and
 `/data/landscape-latest.json`, so users can cite the **exact dataset snapshot**
 they used. The schema version is recorded inside each JSON payload.
 
+### Citation counts (Statistics page)
+
+The "Most-cited MLIPs" ranking on `/stats` reads a committed snapshot,
+`src/data/citations.ts`, so the build never needs network access. Refresh it
+with:
+
+    npm run update:citations
+
+The script resolves each model's `paperUrl` to an arXiv ID or DOI, reads
+`cited_by_count` from [OpenAlex](https://openalex.org) (CC0), and keeps the
+larger count when a preprint and its published version are indexed separately
+(versions are never summed). It needs outbound access to `api.openalex.org`; on
+Node 22 behind an HTTPS proxy, run it with `NODE_USE_ENV_PROXY=1`. After a
+refresh, scan the generated titles for mismatches and pin a correct DOI in the
+script's `MODEL_OVERRIDES` if a `paperUrl` points at the wrong paper.
+
 ---
 
 ## Local reproduction

@@ -7,6 +7,7 @@ type NavLink = { href: string; label: string };
 const LINKS: NavLink[] = [
   { href: "/", label: "Explore" },
   { href: "/models", label: "Table" },
+  { href: "/stats", label: "Statistics" },
   { href: "/compare", label: "Compare" },
   { href: "/learn", label: "Learn MLIPs" },
   { href: "/cite", label: "Cite" },
