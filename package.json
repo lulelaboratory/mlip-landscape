@@ -9,6 +9,7 @@
     "lint": "next lint",
     "check:landscape": "tsx scripts/check-landscape.ts",
     "export:landscape": "tsx scripts/export-landscape.ts",
+    "update:citations": "tsx scripts/update-citations.ts",
     "prebuild": "npm run check:landscape && npm run export:landscape"
   },
   "dependencies": {

@@ -4,6 +4,7 @@ const SITE_URL = "https://www.mliphub.com";
 
 const STATIC_PATHS = [
   "/",
+  "/stats",
   "/learn",
   "/cite",
   "/policy",
