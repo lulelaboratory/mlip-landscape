@@ -5815,6 +5815,103 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes:
       "2026-08-24 auto-update: arXiv ID 2608.19041 ('Universal Machine-learning Molecular Dynamics at the Speed of Empirical Potentials', submitted 2026-08-19), title, authors (Tiancheng Li, Jianming Xue, Linfeng Zhang, Duo Zhang, Han Wang) and model name DPA4C corroborated across multiple independent web-search passes. The public DeePMD-kit v3.2.0 release notes (github.com/deepmodeling/deepmd-kit/releases/tag/v3.2.0, published 2026-08-19) confirm DPA4C as a 'compact, strictly local and compressible model optimized for high-throughput and large-scale molecular dynamics, with graph-native execution, fused CUDA inference, native-spin support, and charge/multiplicity conditioning.' Direct arXiv/ar5iv/HF fetch was blocked by network egress policy, so quantitative accuracy/throughput figures come from search-surfaced abstract text rather than the full paper. numElements/exact element count left unset pending confirmation; usesAttention/longRange left unset to avoid guessing whether the compressed variant retains DPA4's EMFA attention.",
   },
+  {
+    id: "ilmlip",
+    type: "node",
+    category: "Equivariant",
+    label: "ILMlip",
+    year: 2026,
+    author: "Hänseroth, Dreßler (TU Ilmenau)",
+    x: 9620,
+    y: 320,
+    desc:
+      "Family of fast, universal message-passing interatomic potentials in six sizes (~1.4e5-2.8e7 params), pretrained on OMat24/sAlex/MPtrj/MatPES and OMol25; trades peak accuracy for MD up to ~10^3x faster than MACE-medium (F1 0.75-0.91 on Matbench Discovery).",
+    githubUrl: "https://github.com/jhaens/ilmlip",
+    paperUrl: "https://arxiv.org/abs/2611.33538",
+    isNew: true,
+    coverage: ["general materials", "inorganic solids", "molecules"],
+    useCases: ["universal MLIP", "large-scale MD", "high-throughput screening"],
+    properties: ["energy", "forces", "stress"],
+    frameworks: ["ASE", "LAMMPS"],
+    maintenance: "active",
+    lastReviewed: "2026-12-04",
+    trainingData: ["OMat24", "sAlex", "MPTrj", "MatPES", "OMol25", "SOLID-ACID-0"],
+    trainedDatasets: ["omat24", "salex", "mptrj", "matpes", "omol25"],
+    tags: ["fast", "universal", "message-passing", "foundation model", "fine-tunable"],
+    supportsCharges: true,
+    supportsSpins: true,
+    elementsCovered: "inherits OMat24/MPTrj/OMol25 coverage (~89 elements)",
+    architecture: "gnn",
+    entityType: "model_family",
+    architectureFamily: "ILMlip",
+    trainingScope: "universal_foundation",
+    isFoundationModel: true,
+    hasFoundationVariant: true,
+    foundationModelEvidence:
+      "arXiv 2611.33538 ('ILMlip: fast and universal machine-learning interatomic potentials', Hänseroth & Dreßler) presents a family of pretrained, fine-tunable universal potentials in six sizes, pretrained on OMat24/sAlex/MPtrj/MatPES (inorganic materials) plus OMol25 (molecules) and SOLID-ACID-0, and ranked on Matbench Discovery; model recipe and dataset list corroborated by the github.com/jhaens/ilmlip README.",
+    speedEvidence:
+      "arXiv 2611.33538 abstract (via web search; direct arXiv fetch egress-blocked): through ASE on a single GPU, ILMlip runs MD up to ~10^3x faster than state-of-the-art message-passing potentials such as MACE (medium) and up to ~5x faster than NEP89 and DPA-4.1C. Developer-reported; no independent benchmark run.",
+    accuracyEvidence:
+      "arXiv 2611.33538 abstract: six model sizes (1.4e5 to 2.8e7 parameters) reach F1 scores of 0.75 to 0.91 on Matbench Discovery; the authors explicitly note ILMlip is not the most accurate universal potential, trading accuracy for throughput.",
+    datasetEvidence:
+      "github.com/jhaens/ilmlip README lists pretraining on OMat24, sAlex, MPtrj and MatPES (at PBE and r2SCAN) for inorganic materials, OMol25 for molecules with charge and spin, and SOLID-ACID-0 for solid acids (checked 2026-12-04).",
+    chargeSpinEvidence:
+      "github.com/jhaens/ilmlip README states the molecular models are trained on OMol25 'molecules with charge and spin', so charge/spin conditioning applies to the molecular variants of the family (checked 2026-12-04).",
+    benchmarkContext:
+      "Matbench Discovery (F1) for accuracy; single-GPU MD throughput vs MACE-medium, NEP89 and DPA-4.1C for speed.",
+    verificationStatus: "partially_verified",
+    verifiedSources: [
+      "https://arxiv.org/abs/2611.33538",
+      "https://github.com/jhaens/ilmlip",
+    ],
+    lastVerifiedDate: "2026-12-04",
+    verifiedBy: "llm_assisted",
+    evidenceNotes:
+      "2026-12-04 auto-update: arXiv ID 2611.33538 ('ILMlip: fast and universal machine-learning interatomic potentials', Jonas Hänseroth & Christian Dreßler, cond-mat.mtrl-sci, submitted 2026-11-24), the six-size family (1.4e5-2.8e7 params, F1 0.75-0.91 on Matbench Discovery), the speed claims (~10^3x faster than MACE-medium, ~5x faster than NEP89/DPA-4.1C) and the training-dataset list (OMat24, sAlex, MPtrj, MatPES PBE/r2SCAN, OMol25, SOLID-ACID-0) were corroborated across multiple web-search passes and the public github.com/jhaens/ilmlip README (repo confirmed to exist, with CPP/JAX/LAMMPS/i-PI interfaces and fine-tuning tools). Direct arXiv/mirror fetch blocked by network egress policy, so the full paper was not read. Category recorded as Equivariant and architecture as 'gnn' on the basis of the abstract's description of 'message-passing potentials' (one web-search summary characterised them as 'equivariant, conservative message-passing'); the repo does NOT state the representation, so the equivariance axis is left unset and the Equivariant classification is tentative pending a full read. SOLID-ACID-0 omitted from trainedDatasets (not yet in the dataset registry). supportsCharges/supportsSpins recorded true for the molecular (OMol25) variants per the README; numElements left unset.",
+  },
+  {
+    id: "penne",
+    type: "node",
+    category: "Equivariant",
+    label: "PENNe",
+    year: 2026,
+    author: "Dick et al. (D. E. Shaw Research)",
+    x: 9900,
+    y: 150,
+    desc:
+      "Physics-Enhanced Neural Network: E(3)-equivariant short-range message passing plus explicit Coulomb, Drude-oscillator polarization and dispersion, for biomolecular/drug-like chemistry with charged species; ~0.26 kcal/mol interaction-energy MAE, scales to ~100k atoms on one GPU.",
+    paperUrl: "https://arxiv.org/abs/2612.04288",
+    isNew: true,
+    coverage: ["organic molecules", "biomolecules", "drug-like molecules"],
+    useCases: ["biomolecular simulation", "drug discovery", "large-scale MD"],
+    properties: ["energy", "forces"],
+    maintenance: "experimental",
+    lastReviewed: "2026-12-04",
+    trainingData: [
+      "QM monomer-deformation and molecular-cluster interaction energies (D. E. Shaw Research datasets)",
+    ],
+    tags: ["equivariant", "message-passing", "polarizable", "electrostatics", "dispersion", "biomolecular"],
+    supportsCharges: true,
+    supportsSpins: null,
+    elementsCovered: "organic/biomolecular elements + common ions (exact set unconfirmed)",
+    equivariance: "constrained",
+    architecture: "gnn",
+    longRange: true,
+    entityType: "trained_model",
+    architectureFamily: "PENNe (physics-enhanced equivariant NN)",
+    trainingScope: "domain_specific",
+    isFoundationModel: "unknown",
+    accuracyEvidence:
+      "arXiv 2612.04288 abstract (via web search; direct arXiv fetch egress-blocked) reports interaction-energy MAEs of 0.26 kcal/mol for PENNe and 0.37 kcal/mol for the non-polarizable ablation (PENNe-nonpol) against QM reference. Developer-reported; no independent benchmark run.",
+    chargeSpinEvidence:
+      "arXiv 2612.04288 states PENNe targets drug-like and biomolecular chemistry 'including charged species', so charge conditioning is supported; spin support is not described (left null).",
+    verificationStatus: "partially_verified",
+    verifiedSources: ["https://arxiv.org/abs/2612.04288"],
+    lastVerifiedDate: "2026-12-04",
+    verifiedBy: "llm_assisted",
+    evidenceNotes:
+      "2026-12-04 auto-update: arXiv ID 2612.04288 ('PENNe: Enabling Quantum-Mechanical Accuracy at Biomolecular Scale', submitted 2026-12-02) and its authorship by D. E. Shaw Research (Sebastian Dick, Peter Skopp, Alexander G. Donchev, Michael Bergdorf, ... David E. Shaw; announced on the DESRES X/Twitter account) were corroborated across multiple independent web-search passes. The architecture (E(3)-equivariant short-range message-passing network augmented with explicit Coulomb electrostatics, Drude-oscillator polarization, dispersion and MBD terms), the ~0.26 kcal/mol interaction-energy MAE (0.37 kcal/mol for the PENNe-nonpol ablation), the charged-species support and the ~100k-atom single-GPU scaling were all surfaced from abstract/search text; direct arXiv/mirror fetch blocked by network egress policy, so the full paper was not read. No public code repository was found (D. E. Shaw Research typically does not release code), so githubUrl is intentionally omitted and paperUrl (arXiv) is the sole link, per 'verify or skip / do not hallucinate links'. elementsCovered left as a conservative descriptor (the exact element set was not confirmed; DESRES noncovalent datasets such as DES370/DES5M span H, He, Li, C-Mg, P, S, Cl, Ar, K, Ca, Br, Kr, I, Xe, but PENNe's own coverage was not stated); supportsSpins left null (not described); numElements left unset.",
+  },
 ];
 
 export const INITIAL_EDGES: Edge[] = [
@@ -6174,4 +6271,10 @@ export const INITIAL_EDGES: Edge[] = [
   { from: "mace", to: "trace", label: "ACE family", dashed: true, description: "MACE and TRACE are sibling ACE-based potentials: MACE constructs higher-body-order messages from the ACE basis via equivariant message passing, while TRACE keeps ACE density correlations local and replaces inter-atomic message passing with cross-attention over fixed neighbour features.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: both build many-body interactions on the ACE density-correlation basis; TRACE explicitly avoids passing learned state between atoms (attention over fixed features), contrasting MACE's message passing. Sibling-only under ACE, no evidence TRACE descends from MACE." },
   // TIP (2026): thermodynamic free-energy layer over a universal potential
   { from: "uma", to: "tip", label: "Free energy", description: "TIP wraps a static-energy universal potential in a thermodynamically consistent Gibbs free-energy model; the demonstrated implementation TIP[UMA] uses UMA as the underlying potential, trained on free energies from quasi-harmonic to MD fidelity.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2608.14502", edgeNotes: "Snippet-level (2026-08-19): the TIP paper (arXiv 2608.14502) abstract states the implementation TIP[UMA] uses the universal potential UMA; corroborated across multiple independent web-search passes. Direct arXiv fetch blocked by network egress policy." },
+  // ILMlip (2026): fast, universal message-passing potentials
+  { from: "nep89", to: "ilmlip", label: "Fast universal", dashed: true, description: "ILMlip and NEP89 are concurrent lightweight universal potentials built for extreme MD throughput; ILMlip reports running up to ~5x faster than NEP89 on a single GPU.", edgeConfidence: "speculative", edgeNotes: "Abstract-level (2026-12-04): peer in the fast-universal-MLIP space; the ILMlip abstract (arXiv 2611.33538) cites NEP89 as a speed baseline. No stated architectural descent — kept speculative/dashed. Direct arXiv fetch blocked by egress policy." },
+  { from: "mace", to: "ilmlip", label: "Speed target", dashed: true, description: "ILMlip positions itself as a faster alternative to message-passing potentials such as MACE, reporting single-GPU MD up to ~10^3x faster than MACE-medium at reduced accuracy.", edgeConfidence: "speculative", edgeNotes: "Abstract-level (2026-12-04): positioning/benchmark link (arXiv 2611.33538), not a stated derivation; kept speculative/dashed." },
+  // PENNe (2026): physics-enhanced equivariant biomolecular potential
+  { from: "nequip", to: "penne", label: "E(3)-equivariant MP", dashed: true, description: "PENNe's learned short-range energy uses an E(3)-equivariant message-passing network of the NequIP/e3nn family, onto which explicit long-range physics terms are added.", edgeConfidence: "speculative", edgeNotes: "Abstract-level (2026-12-04): arXiv 2612.04288 describes PENNe's short-range model as an E(3)-equivariant message-passing network; no explicit statement of direct descent from NequIP, so marked speculative/family-level. Direct arXiv fetch blocked by egress policy." },
+  { from: "physnet", to: "penne", label: "+Explicit electrostatics", dashed: true, description: "Like PhysNet, PENNe augments a neural short-range model with explicit long-range physics; PENNe adds Coulomb electrostatics, Drude-oscillator polarization and dispersion/MBD terms on top of its equivariant short-range network.", edgeConfidence: "speculative", edgeNotes: "Abstract-level (2026-12-04): conceptual peer — PhysNet is the archetypal MPNN with explicit electrostatics+dispersion; PENNe (arXiv 2612.04288) follows that physics-augmented design. No stated lineage, kept speculative/dashed." },
 ];
