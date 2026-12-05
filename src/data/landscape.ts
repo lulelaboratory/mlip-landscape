@@ -6539,6 +6539,48 @@ export const INITIAL_NODES: AnyNode[] = [
     isFoundationModel: true,
     foundationModelEvidence: "Paper title and abstract describe it as a universal neural network potential for molecular excited states across CHNO photochemistry (arXiv 2611.32133); the excited-state successor to OMNI-P1/OMNI-P2x in the MLatom ecosystem.",
   },
+  {
+    id: "speedforce",
+    type: "node",
+    category: "Equivariant",
+    label: "SpeedForce",
+    year: 2026,
+    author: "Raffel, Mote, Goyal, Chen",
+    x: 3460,
+    y: 900,
+    desc:
+      "Equivariant message-passing potential using hardware-aligned SpeedForce Message Passing (SFMP) blocks: invariant query-key gating with continuous radial functions and fused Triton GPU kernels. Reported up to ~72x faster energy/force inference than NNIP baselines at 0.94M params.",
+    paperUrl: "https://arxiv.org/abs/2612.04770",
+    isNew: true,
+    coverage: ["defective bilayer graphene", "catalytic surface reactions", "zeolites"],
+    useCases: ["large-scale MD", "fast force evaluation", "GPU-efficient inference"],
+    properties: ["energy", "forces"],
+    tags: ["equivariant", "message-passing", "fast", "hardware-aware", "Triton kernels"],
+    supportsCharges: null,
+    supportsSpins: null,
+    elementsCovered: "dataset-dependent (demonstrated on graphene, formate-decomposition, and zeolite systems)",
+    equivariance: "constrained",
+    architecture: "gnn",
+    usesAttention: true,
+    longRange: false,
+    entityType: "architecture",
+    architectureFamily: "SpeedForce (hardware-aligned equivariant message passing / SFMP)",
+    trainingScope: "domain_specific",
+    isFoundationModel: "unknown",
+    speedTier: "very_fast",
+    speedEvidence:
+      "arXiv 2612.04770 abstract/HTML (via web search; direct arXiv fetch egress-blocked): with custom fused forward/backward/second-order-backward Triton kernels on a single NVIDIA H100, SpeedForce reports up to 72.7x faster energy/force evaluation than leading NNIPs with comparable or better accuracy, and handles a 412,776-atom system (~8.8x the largest system of any baseline). Developer-reported; no independent benchmark run.",
+    accuracyEvidence:
+      "arXiv 2612.04770 abstract: with only 0.94M parameters, SpeedForce reports matching or outperforming the best baselines (primary comparison AlphaNet) on the Defective Bilayer Graphene, Formate Decomposition, and Zeolite benchmark datasets. Snippet-level only; not independently reproduced.",
+    benchmarkContext:
+      "Defective Bilayer Graphene, Formate Decomposition and Zeolite MD benchmark datasets for accuracy; single-H100 energy/force throughput and max system size vs NNIP baselines (notably AlphaNet) for speed.",
+    verificationStatus: "partially_verified",
+    verifiedSources: ["https://arxiv.org/abs/2612.04770"],
+    lastVerifiedDate: "2026-12-05",
+    verifiedBy: "llm_assisted",
+    evidenceNotes:
+      "2026-12-05 auto-update: arXiv ID 2612.04770 ('SpeedForce: Hardware-Aligned Message Passing for Neural Network Interatomic Potentials', Matthew Raffel, Alex Mote, Aaron Goyal, Lizhong Chen; cs.LG, submitted 2026-12-03) corroborated across multiple independent web-search passes. SpeedForce is an equivariant interatomic potential built on a novel SpeedForce Message Passing (SFMP) block that weights neighboring vector states and interatomic directions via invariant query-key interactions modulated by continuous radial gates (hence category Equivariant / equivariance constrained / usesAttention true), separating dense atomic-state projections from pairwise geometric gating; it adds custom fused forward/backward/second-order-backward GPU kernels written in Triton that keep intermediate activations in on-chip registers and recompute during backprop. Reported ~72.7x speedup over leading NNIPs at 0.94M params, scaling to a 412,776-atom system on one H100; primary accuracy baseline is AlphaNet on Defective Bilayer Graphene, Formate Decomposition and Zeolite datasets. Direct arXiv/mirror fetch blocked by session network egress policy, so the full paper was not read. No public code repository was found in searches as of 2026-12-05, so githubUrl is intentionally omitted rather than guessed; the paper describes a Triton implementation but no release link surfaced. supportsCharges/supportsSpins left null (not addressed by the evaluated datasets); entityType architecture so isFoundationModel left 'unknown'.",
+  },
 ];
 
 export const INITIAL_EDGES: Edge[] = [
@@ -6937,4 +6979,6 @@ export const INITIAL_EDGES: Edge[] = [
   { from: "bpnn", to: "tersoff_nn", label: "vs Behler-Parrinello NN", dashed: true, description: "Tersoff-NN is a hybrid silicon potential that retains the analytic Tersoff radial terms while learning the bond-order factor with compact neural networks; it is benchmarked directly against Behler-Parrinello-type NN potentials, reporting comparable accuracy with 4-12x higher speed and improved dynamical stability from the physics-constrained form.", edgeConfidence: "probable", edgeSource: "https://arxiv.org/abs/2610.15591", edgeNotes: "Abstract-level (arXiv:2610.15591, 2026-10-14): Tersoff-NN explicitly compares against Behler-Parrinello-type NN potentials (4-12x faster on 32,768-atom systems) and contrasts with an atom-centered bond-order NN for dynamical stability. Relationship is a methodological baseline/contrast, not descent — kept probable/dashed. Confirmed verbatim from the arXiv RSS announcement feed mirrored on GitHub (ehijano/rss_fetch, iopwsy/arXiv_cond-mat); direct arXiv fetch egress-blocked." },
   { from: "aimnet2", to: "omni_p3x", label: "Excited States", description: "OMNI-P3x is built directly on the AIMNet2 architecture and its pretrained weights, adding input-level electronic-state conditioning and state-specific heads (energies, gradients, dipoles, oscillator strengths, neural partial charges) for excited-state photochemistry.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2611.32133", edgeNotes: "arXiv 2611.32133 abstract states OMNI-P3x's architecture is based on the AIMNet2 model and its pretrained weights (base model). Snippet-level; direct arXiv fetch egress-blocked." },
   { from: "omni_p2x", to: "omni_p3x", label: "OMNI-P series", dashed: true, description: "Successor in the Dral-group OMNI-P family of universal excited-state potentials; OMNI-P3x moves the series onto an AIMNet2 backbone and adds state-specific neural partial charges.", edgeConfidence: "speculative", edgeNotes: "Both are MLatom-ecosystem universal excited-state NNPs in the OMNI-P naming series (OMNI-P1 -> OMNI-P2x -> OMNI-P3x); OMNI-P3x switches its architecture base to AIMNet2 rather than ANI/MS-ANI, so the link is naming/lineage-level, not shared architecture." },
+  { from: "alphanet", to: "speedforce", label: "Efficiency baseline", dashed: true, description: "SpeedForce targets AlphaNet-class equivariant accuracy at much higher throughput: AlphaNet is SpeedForce's primary accuracy/speed baseline across the Defective Bilayer Graphene, Formate Decomposition and Zeolite benchmarks, with SpeedForce adding hardware-aligned SFMP blocks and fused Triton kernels for large speedups.", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level (arXiv 2612.04770): AlphaNet is named as SpeedForce's main comparison baseline; relationship is an efficiency/accuracy baseline rather than a code-level derivation. Full paper egress-blocked." },
+  { from: "nequip", to: "speedforce", label: "equivariant MP lineage", dashed: true, description: "SpeedForce's SpeedForce Message Passing (SFMP) block is an equivariant message-passing architecture in the E(3)-equivariant tensor-product tradition pioneered by NequIP, specialised for hardware efficiency; a conceptual family link rather than a direct descendant.", edgeConfidence: "speculative", edgeNotes: "Conceptual lineage inferred from the SpeedForce abstract (arXiv 2612.04770) describing an equivariant message-passing potential; no explicit citation of NequIP read (full paper egress-blocked)." },
 ];
