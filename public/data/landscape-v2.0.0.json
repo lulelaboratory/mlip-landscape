@@ -9449,6 +9449,95 @@
       "evidenceNotes": "arXiv 2611.32133 (Martyka, Jankowska, Dral, submitted 2026-11-24) 'OMNI-P3x universal neural network potential for large-scale computational photochemistry workflows' confirms: built on the AIMNet2 architecture and its pretrained weights, electronic-state-conditioned input, a four-member ensemble predicting energies/gradients/dipole moments/oscillator strengths and state-specific neural partial charges, evaluated over 679 CHNO reactions (WTMAD-2 ~10-21 kcal/mol depending on reference level; weaker on Rydberg excitations, MAE 1.32 eV). Distributed via MLatom (release 3.28.0, github.com/dralgroup/mlatom). Direct arXiv fetch egress-blocked; details from search-surfaced abstract/HTML. Element coverage inferred as CHNO from the 679 CHNO-reaction benchmark; exact numElements not stated so left unset. supportsSpins left false (state conditioning encodes electronic state, not spin multiplicity). 2026-12-04 consolidation: carried over from unmerged auto-update PR #107, #105 into the catch-up PR; canvas coordinates reassigned to a free slot, desc trimmed to <=280 chars, verifiedSources unioned across the duplicate PRs.",
       "isFoundationModel": true,
       "foundationModelEvidence": "Paper title and abstract describe it as a universal neural network potential for molecular excited states across CHNO photochemistry (arXiv 2611.32133); the excited-state successor to OMNI-P1/OMNI-P2x in the MLatom ecosystem."
+    },
+    {
+      "id": "hyff",
+      "type": "node",
+      "category": "Equivariant",
+      "label": "HyFF",
+      "year": 2026,
+      "author": "Hyra Team (Tencent Hunyuan)",
+      "x": 11860,
+      "y": 150,
+      "desc": "Hyra's family of conservative message-passing foundation potentials (presto–largo; V1.5 mol-/mat-flash and -pro). Pro tiers use a compact SO(3)/SO(2) l_max=5 design with Ewald long-range; spans the speed–accuracy Pareto front on OMol25 and Matbench Discovery.",
+      "githubUrl": "https://github.com/Tencent-Hunyuan/Hyra-results/tree/main/AI4Science/hyff",
+      "paperUrl": "https://arxiv.org/abs/2612.07616",
+      "isNew": true,
+      "coverage": [
+        "general molecules",
+        "inorganic materials",
+        "biomolecular systems"
+      ],
+      "useCases": [
+        "universal MLIP",
+        "large-scale MD",
+        "high-throughput screening",
+        "biomolecular MD"
+      ],
+      "properties": [
+        "energy",
+        "forces",
+        "stress"
+      ],
+      "frameworks": [
+        "ASE",
+        "LAMMPS",
+        "PyTorch"
+      ],
+      "license": "Apache-2.0",
+      "maintenance": "active",
+      "lastReviewed": "2026-12-08",
+      "lastUpdated": "2026-12-04",
+      "trainingData": [
+        "OMol25 (molecular models)",
+        "OMat24",
+        "MPtrj",
+        "sAlex",
+        "MDR Phonon PBE (materials models)"
+      ],
+      "trainedDatasets": [
+        "omol25",
+        "omat24",
+        "mptrj",
+        "salex"
+      ],
+      "tags": [
+        "equivariant",
+        "message-passing",
+        "Cartesian tensor",
+        "SO(3)",
+        "foundation model",
+        "Pareto efficient"
+      ],
+      "supportsCharges": true,
+      "supportsSpins": true,
+      "chargeSpinEvidence": "HyFF README (read 2026-12-08, Tencent-Hunyuan/Hyra-results AI4Science/hyff): the inference API takes total_charge and multiplicity (spin) inputs (model.energy_forces(..., charge, multiplicity); input keys total_charge, multiplicity). The molecular `-pro` models add physical long-range via charge equilibration and dipoles, and the V1 `largo` model adds global charge/spin attention plus a latent-charge electrostatic term. Spin here is spin multiplicity / magnetic conditioning. Verified at README level; full technical report PDF not read.",
+      "elementsCovered": "materials models (mat-flash/mat-pro, OMat24/MPtrj/sAlex): H–Pu; molecular models (presto–largo, mol-flash/mol-pro, OMol25): H–Bi (83 elements)",
+      "numElements": 94,
+      "equivariance": "constrained",
+      "architecture": "gnn",
+      "longRange": true,
+      "entityType": "model_family",
+      "architectureFamily": "HyFF (Hyra)",
+      "trainingScope": "universal_foundation",
+      "isFoundationModel": true,
+      "hasFoundationVariant": true,
+      "foundationModelEvidence": "arXiv 2612.07616 ('HyFF: Atomic Foundation Models on the Speed–Accuracy Frontier', Hyra Team / Tencent Hunyuan, submitted 2026-12-04) and the Tencent-Hunyuan/Hyra-results repo README release eleven pretrained foundation models: five molecular models in V1 (presto, vivace, moderato, andante, largo; 2.3M–1.2B params, 83 elements, OMol25) and four primary V1.5 models (mol-flash, mol-pro on OMol25; mat-flash, mat-pro on OMat24+MPtrj+sAlex+MDR Phonon PBE, elements H–Pu), plus two OMat24-only pretrained checkpoints. Universal/foundation potentials spanning molecules and inorganic materials with released weights (Apache-2.0).",
+      "speedTier": "very_fast",
+      "speedEvidence": "README (Tencent-Hunyuan/Hyra-results, read 2026-12-08): the `-flash` tiers run sub-millisecond MD steps (mat-flash 0.398 ms/step on Si-2048, ~108 ns/day on one H20; mol-flash 0.518 ms/step), and mat-pro is reported ~76x faster MD than the best-published baseline DPA-4.1-Max on Si-2048 (and 68x with FP32-accurate arithmetic on both); the whole family is placed on the speed–accuracy Pareto front of OMol25. Author-reported, recorded on NVIDIA H20 GPUs; not independently reproduced.",
+      "accuracyTier": "high",
+      "accuracyEvidence": "README (read 2026-12-08): on the full OMol25 validation set the HyFF models form the speed–accuracy Pareto front for both forces and energies among 23 models (mol-pro 4.57 meV/Å force MAE, 0.357 meV/atom energy MAE, vs 4.96 / 0.380 for DPA4-Pro). On the authors' own Matbench Discovery evaluation, mat-pro reaches CPS 0.9376 (full) / 0.9378 (card), on par with the best published model DPA-4.1-Max-OAM-PFT (0.9375/0.9377). Author-reported; the models state they have not yet been submitted to the public Matbench Discovery leaderboard and the authors note possible training-data overlap with the benchmark.",
+      "inferenceCost": "low",
+      "benchmarkContext": "OMol25 validation (molecules, 2.76M structures), Matbench Discovery / WBM + κ_103 PhononDB and OMat24 validation (materials) — author-reported HyFF evaluations, not yet on the public leaderboard",
+      "hasMultipleExperts": true,
+      "verificationStatus": "partially_verified",
+      "verifiedSources": [
+        "https://arxiv.org/abs/2612.07616",
+        "https://github.com/Tencent-Hunyuan/Hyra-results/tree/main/AI4Science/hyff"
+      ],
+      "lastVerifiedDate": "2026-12-08",
+      "verifiedBy": "llm_assisted",
+      "evidenceNotes": "2026-12-08 auto-update: arXiv 2612.07616 ('HyFF: Atomic Foundation Models on the Speed–Accuracy Frontier', submitted 2026-12-04) corroborated via multiple web searches; the Tencent-Hunyuan/Hyra-results repository was cloned and its AI4Science/hyff/README.md and CITATION.cff read directly in-session (code + weights, Apache-2.0). HyFF is a family of eleven conservative message-passing potentials: V1 (presto, vivace, moderato, andante, largo) carry scalar/vector/rank-2 Cartesian tensor features (ℓ≤2) with per-element expert networks (hasMultipleExperts=true: active-params-per-atom << total params, e.g. presto 0.05M of 2.31M); largo adds edge-frame-mixing, global charge/spin attention and latent-charge electrostatics. V1.5 `-flash` models use tabulated-spline Cartesian blocks (C³ switching + ZBL for materials) for sub-ms MD; `-pro` models use a compact 24.4M six-layer l_max=5, m_max=2 SO(3)/SO(2) architecture with antipodal spherical-grid FFNs and physical long-range (Ewald/SPME for crystals; charge equilibration + dipoles + dispersion for molecules). Category recorded Equivariant; equivariance=constrained. author recorded 'Hyra Team (Tencent Hunyuan)' (arXiv lists Zihan Wang; CITATION.cff credits 'Hyra Team'). numElements=94 from the materials models' H–Pu coverage (molecular models H–Bi / 83 elements). Speed/accuracy tiers are author-reported (H20 GPUs; models not yet submitted to the public Matbench Discovery leaderboard, with a noted possible train/benchmark overlap caveat); full technical-report PDF not read (arXiv/HF egress-blocked). trainedDatasets omit 'MDR Phonon PBE' (no registry entry) — kept in free-form trainingData."
     }
   ],
   "groups": [
@@ -11552,6 +11641,33 @@
       "description": "Successor in the Dral-group OMNI-P family of universal excited-state potentials; OMNI-P3x moves the series onto an AIMNet2 backbone and adds state-specific neural partial charges.",
       "edgeConfidence": "speculative",
       "edgeNotes": "Both are MLatom-ecosystem universal excited-state NNPs in the OMNI-P naming series (OMNI-P1 -> OMNI-P2x -> OMNI-P3x); OMNI-P3x switches its architecture base to AIMNet2 rather than ANI/MS-ANI, so the link is naming/lineage-level, not shared architecture."
+    },
+    {
+      "from": "mace",
+      "to": "hyff",
+      "label": "Cartesian equivariant MP",
+      "dashed": true,
+      "description": "HyFF's V1 models (presto–largo) are higher-order equivariant message-passing potentials carrying scalar/vector/rank-2 Cartesian tensor features (ℓ≤2), placing them in the Cartesian-tensor branch of the equivariant message-passing tradition rather than descending from MACE's spherical-harmonic ACE formulation.",
+      "edgeConfidence": "speculative",
+      "edgeNotes": "README-level (2026-12-08, Tencent-Hunyuan/Hyra-results): HyFF is a conservative message-passing equivariant potential with Cartesian tensor features; no cited descent from MACE. Conceptual family link only, kept speculative/dashed."
+    },
+    {
+      "from": "uma",
+      "to": "hyff",
+      "label": "Atomic foundation peer",
+      "dashed": true,
+      "description": "UMA and HyFF are both universal atomic foundation models spanning molecules (OMol25) and inorganic materials (OMat24) with charge/spin conditioning; HyFF benchmarks its molecular models against UMA (andante matches UMA-S-1.2 force error at ~29x the speed), but uses its own Cartesian/SO(3)-SO(2) architecture, so this is a peer/baseline link, not lineage.",
+      "edgeConfidence": "speculative",
+      "edgeNotes": "README/abstract-level (2026-12-08): HyFF (arXiv 2612.07616) reports speed/accuracy comparisons against UMA-S on OMol25; independently developed architectures and groups. Peer/benchmark link, kept speculative/dashed."
+    },
+    {
+      "from": "dpa4",
+      "to": "hyff",
+      "label": "Matbench/OMol baseline",
+      "dashed": true,
+      "description": "HyFF's primary V1.5 models are benchmarked head-to-head against the DPA4 family: mat-pro is reported on par with DPA-4.1-Max-OAM-PFT on Matbench Discovery at ~76x its MD speed, and mol-pro reports lower OMol25 energy/force errors than DPA4-Pro at ~15.5x its speed. Benchmark/baseline relationship, not architectural descent.",
+      "edgeConfidence": "speculative",
+      "edgeNotes": "README-level (2026-12-08, Tencent-Hunyuan/Hyra-results): HyFF uses DPA-4.1-Max / DPA4-Pro as its leading published baselines on Matbench Discovery and OMol25; author-reported, no shared architecture. Kept speculative/dashed."
     }
   ]
 }
