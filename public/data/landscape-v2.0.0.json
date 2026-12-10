@@ -9449,6 +9449,73 @@
       "evidenceNotes": "arXiv 2611.32133 (Martyka, Jankowska, Dral, submitted 2026-11-24) 'OMNI-P3x universal neural network potential for large-scale computational photochemistry workflows' confirms: built on the AIMNet2 architecture and its pretrained weights, electronic-state-conditioned input, a four-member ensemble predicting energies/gradients/dipole moments/oscillator strengths and state-specific neural partial charges, evaluated over 679 CHNO reactions (WTMAD-2 ~10-21 kcal/mol depending on reference level; weaker on Rydberg excitations, MAE 1.32 eV). Distributed via MLatom (release 3.28.0, github.com/dralgroup/mlatom). Direct arXiv fetch egress-blocked; details from search-surfaced abstract/HTML. Element coverage inferred as CHNO from the 679 CHNO-reaction benchmark; exact numElements not stated so left unset. supportsSpins left false (state conditioning encodes electronic state, not spin multiplicity). 2026-12-04 consolidation: carried over from unmerged auto-update PR #107, #105 into the catch-up PR; canvas coordinates reassigned to a free slot, desc trimmed to <=280 chars, verifiedSources unioned across the duplicate PRs.",
       "isFoundationModel": true,
       "foundationModelEvidence": "Paper title and abstract describe it as a universal neural network potential for molecular excited states across CHNO photochemistry (arXiv 2611.32133); the excited-state successor to OMNI-P1/OMNI-P2x in the MLatom ecosystem."
+    },
+    {
+      "id": "gptff_metal",
+      "type": "node",
+      "category": "Transformer",
+      "label": "GPTFF-metal",
+      "year": 2026,
+      "author": "Atomly / IOP CAS group (atomly-materials-research-lab)",
+      "x": 11860,
+      "y": 150,
+      "desc": "Metal- and alloy-specialized GPTFF2 graph-transformer potential: per-atom energy summation, Legendre-polynomial angle encoding and optional local multi-head attention. Trained on ~24M OMat24 metal/alloy structures over 60 metals (~1.22M params); outputs energy, forces, stress.",
+      "githubUrl": "https://github.com/atomly-materials-research-lab/GPTFF2",
+      "paperUrl": "https://arxiv.org/abs/2612.12825",
+      "isNew": true,
+      "coverage": [
+        "metals",
+        "alloys"
+      ],
+      "useCases": [
+        "metal/alloy molecular dynamics",
+        "defect energetics",
+        "phonon and thermal transport",
+        "melting temperatures"
+      ],
+      "properties": [
+        "energy",
+        "forces",
+        "stress"
+      ],
+      "license": "MIT",
+      "maintenance": "active",
+      "lastReviewed": "2026-12-10",
+      "trainingData": [
+        "OMat24 metal/alloy subset (~24.3M configurations)"
+      ],
+      "trainedDatasets": [
+        "omat24"
+      ],
+      "tags": [
+        "graph transformer",
+        "metals",
+        "alloys",
+        "OMat24",
+        "GPTFF2",
+        "attention"
+      ],
+      "supportsCharges": null,
+      "supportsSpins": null,
+      "elementsCovered": "60 metal elements (elemental metals and alloys up to 5 elements)",
+      "numElements": 60,
+      "architecture": "gnn",
+      "usesAttention": true,
+      "entityType": "trained_model",
+      "architectureFamily": "GPTFF",
+      "trainingScope": "domain_specific",
+      "isFoundationModel": "unknown",
+      "accuracyEvidence": "arXiv:2612.12825 / GPTFF2 repo report two checkpoints (energy- and force-prioritized). On the OMat24 validation subset (397,129 configs, 56 metals) the energy model reaches ~19.0 meV/atom energy MAE and the force model ~78.9 meV/A force MAE, with stress MAE ~0.82-0.84 GPa.",
+      "datasetEvidence": "Trained on ~24.3M metal/alloy configurations from OMat24 spanning 60 metal elements; ternary and quaternary configurations make up ~94% of the training set (GPTFF2 pretrained/OMAT24-Metal README).",
+      "verificationStatus": "partially_verified",
+      "verifiedSources": [
+        "https://arxiv.org/abs/2612.12825",
+        "https://github.com/atomly-materials-research-lab/GPTFF2",
+        "https://github.com/atomly-materials-research-lab/GPTFF2/blob/main/pretrained/OMAT24-Metal/README.md"
+      ],
+      "lastVerifiedDate": "2026-12-10",
+      "verifiedBy": "llm_assisted",
+      "evidenceNotes": "2026-12-10 auto-update: arXiv 2612.12825 ('GPTFF-metal: A machine learning interatomic potential for metals and alloys validated across multiple properties', submitted ~2026-12-08) surfaced via multiple independent web-search passes; the public GitHub repo github.com/atomly-materials-research-lab/GPTFF2 (MIT) was confirmed by direct fetch and its pretrained/OMAT24-Metal/README.md documents the metal checkpoints (GPTFF2-Metal-Energy, GPTFF2-Metal-Force), ~24.3M OMat24 metal/alloy training configs over 60 metals, ~1,218,460 parameters, and energy/force/stress MAEs. GPTFF2 is an upgraded GPTFF (per-atom energy summation, Legendre-polynomial angle encoding with smooth radial cutoff, optional transformer-style local multi-head attention over neighbors); README describes it as graph-based and a development of a Transformer force field, so categorized Transformer / family GPTFF (same Atomly/IOP CAS group as GPTFF and GPTFF-mol). Direct arXiv/HuggingFace fetch blocked by network egress policy, so the full paper was not read: author list not individually confirmed (recorded as the Atomly/IOP CAS group behind the GPTFF2 repo; original GPTFF is Xie, Lu, Meng, Liu). Charge/spin conditioning not documented, left null; isFoundationModel left 'unknown' (metal/alloy-specialized rather than all-element universal)."
     }
   ],
   "groups": [
@@ -11552,6 +11619,24 @@
       "description": "Successor in the Dral-group OMNI-P family of universal excited-state potentials; OMNI-P3x moves the series onto an AIMNet2 backbone and adds state-specific neural partial charges.",
       "edgeConfidence": "speculative",
       "edgeNotes": "Both are MLatom-ecosystem universal excited-state NNPs in the OMNI-P naming series (OMNI-P1 -> OMNI-P2x -> OMNI-P3x); OMNI-P3x switches its architecture base to AIMNet2 rather than ANI/MS-ANI, so the link is naming/lineage-level, not shared architecture."
+    },
+    {
+      "from": "gptff_mol",
+      "to": "gptff_metal",
+      "label": "GPTFF family (GPTFF2)",
+      "description": "GPTFF-metal is the metal/alloy specialization from the same Atomly/IOP CAS group as GPTFF-mol, built on the upgraded GPTFF2 graph-transformer architecture (per-atom energy summation, Legendre-polynomial angle encoding, optional local multi-head attention); a sibling GPTFF-family potential rather than a direct descent.",
+      "edgeConfidence": "probable",
+      "edgeSource": "https://github.com/atomly-materials-research-lab/GPTFF2",
+      "edgeNotes": "2026-12-10: both GPTFF-mol (github.com/atomly-materials-research-lab/GPTFF) and GPTFF-metal (GPTFF2 repo) come from the Atomly/IOP CAS group and share the GPTFF lineage; GPTFF2 is the upgraded architecture. Repo README confirms the shared family and the original GPTFF/GPTFF-mol relationship. Same-family sibling link — kept probable. Direct arXiv fetch egress-blocked."
+    },
+    {
+      "from": "eqv2",
+      "to": "gptff_metal",
+      "label": "OMat24 training data",
+      "dashed": true,
+      "description": "GPTFF-metal is trained on ~24M metal/alloy configurations from OMat24, the Meta FAIR Open Materials 2024 dataset for which Equiformer V2 is the reference baseline model; a shared-training-data peer relationship, not an architectural descent.",
+      "edgeConfidence": "speculative",
+      "edgeNotes": "2026-12-10: GPTFF2 pretrained/OMAT24-Metal README states training on the OMat24 metal/alloy subset (~24.3M configs, 60 metals). eqV2 is the canonical OMat24 baseline potential, so the link marks shared training data rather than lineage — kept speculative/dashed."
     }
   ]
 }
