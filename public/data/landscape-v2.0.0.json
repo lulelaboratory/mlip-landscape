@@ -2639,6 +2639,81 @@
       "isFoundationModel": false
     },
     {
+      "id": "mirap",
+      "type": "node",
+      "category": "Descriptor",
+      "label": "MIRAP",
+      "year": 2026,
+      "author": "Wu et al. (Aalto University)",
+      "x": 4300,
+      "y": 550,
+      "desc": "Moment-Invariant Radial–Angular Potential: a family of universal MLIPs co-designed with a GPU-resident LAMMPS/Kokkos MD engine. Moment descriptors with an optional invariant (MIRAP-XL) or equivariant (MIRAP-X) message layer; reported up to ~80× faster at matched force accuracy.",
+      "githubUrl": "https://github.com/mushroomfire/mirap",
+      "paperUrl": "https://arxiv.org/abs/2612.16718",
+      "isNew": true,
+      "coverage": [
+        "inorganic materials",
+        "molecules"
+      ],
+      "useCases": [
+        "large-scale MD",
+        "high-throughput MD"
+      ],
+      "properties": [
+        "energy",
+        "forces",
+        "stress"
+      ],
+      "frameworks": [
+        "LAMMPS",
+        "ASE"
+      ],
+      "license": "MPL-2.0",
+      "maintenance": "experimental",
+      "lastReviewed": "2026-12-12",
+      "trainingData": [
+        "OMat24",
+        "MPtrj",
+        "sAlex"
+      ],
+      "tags": [
+        "foundation model",
+        "universal",
+        "moment descriptor",
+        "GPU MD",
+        "LAMMPS"
+      ],
+      "supportsCharges": null,
+      "supportsSpins": null,
+      "elementsCovered": "89 elements",
+      "numElements": 89,
+      "equivariance": "invariant",
+      "architecture": "descriptor",
+      "usesAttention": false,
+      "entityType": "model_family",
+      "architectureFamily": "MIRAP",
+      "trainingScope": "universal_foundation",
+      "isFoundationModel": true,
+      "foundationModelEvidence": "arXiv:2612.16718 presents MIRAP as a family of universal interatomic potentials; tiers MIRAP-S/M/L/XL trained on OMat24 and MIRAP-X fine-tuned on MPtrj + sAlex, spanning 89 elements (github.com/mushroomfire/mirap).",
+      "speedEvidence": "arXiv:2612.16718 abstract reports MIRAP runs up to ~80× faster than potentials of matched accuracy on the same GPU and enables >10 billion-atom simulations on 128 GPUs via the co-designed LAMMPS/Kokkos pair_style mirap/kk.",
+      "accuracyEvidence": "arXiv:2612.16718: OMat24 force error ~80 meV/Å for MIRAP-XL, falling to ~51 meV/Å for MIRAP-X; every tier reported on the Pareto front of force error vs throughput. Numbers from abstract/HTML snippets; full table not independently read (arXiv egress blocked).",
+      "datasetEvidence": "arXiv:2612.16718 abstract/snippets: MIRAP-S/M/L/XL are OMat24 models; MIRAP-X fine-tuned on MPtrj and sAlex.",
+      "trainedDatasets": [
+        "omat24",
+        "mptrj",
+        "salex"
+      ],
+      "licenseEvidence": "github.com/mushroomfire/mirap: code under Mozilla Public License 2.0 (MPL-2.0); pretrained models under CC BY 4.0.",
+      "verificationStatus": "partially_verified",
+      "verifiedSources": [
+        "https://arxiv.org/abs/2612.16718",
+        "https://github.com/mushroomfire/mirap"
+      ],
+      "lastVerifiedDate": "2026-12-12",
+      "verifiedBy": "llm_assisted",
+      "evidenceNotes": "2026-12-12 auto-update: arXiv:2612.16718 ('Co-designing interatomic potentials with molecular dynamics shifts the accuracy–speed Pareto frontier', submitted ~2026-12-10). Public repo github.com/mushroomfire/mirap (MPL-2.0) confirmed via GitHub fetch: MIRAP = 'Moment-Invariant Radial–Angular Potential', a family co-designed with a GPU LAMMPS/Kokkos MD engine (pair_style mirap/kk + ASE calculator), universal models covering 89 elements in five sizes S→X. Authors Y. Wu, X. Chang, T. Mäkinen, A. Esfandiarpour, T. Ala-Nissila, M. Alava (Aalto). Training (OMat24 for S/M/L/XL; MPtrj + sAlex fine-tune for X) and speed/accuracy figures from abstract + arxiv.org/html snippets; direct arXiv/HF fetch blocked by network egress policy so full text not read. Charge/spin support left unknown pending confirmation."
+    },
+    {
       "id": "sgdml",
       "type": "node",
       "category": "Descriptor",
@@ -4726,6 +4801,72 @@
       "lastVerifiedDate": "2026-09-05",
       "verifiedBy": "llm_assisted",
       "evidenceNotes": "2026-07-28 auto-update: arXiv 2607.21369 ('Graph Neural Network Force Fields (GPTFF-mol) for Organic Molecules from Optimization Trajectories (OpenGEM26)', submitted ~2026-07-23), title, abstract, dataset (OpenGEM26) and author list (Yifan Huang, Fankai Xie, Jiangnan Zheng, Tenglong Lu, Sheng Meng, Miao Liu — same IOP CAS/Atomly group as GPTFF) corroborated across multiple independent web-search passes; direct arXiv/HF/GitHub fetch blocked by network egress policy, so full text was not read. githubUrl points at the canonical GPTFF org repo (github.com/atomly-materials-research-lab/GPTFF); a dedicated GPTFF-mol / OpenGEM26 code+weights release was not separately confirmed at review time. Charge/spin support and license left unknown/unset pending confirmation. 2026-09-05 re-verification during PR consolidation: arXiv 2607.21369 title, submission date (2026-07-23), the OpenGEM26 dataset description (200k molecules / 4.4M conformations / H,C,N,O,S,Cl up to 10 heavy atoms at wB97X-D) and the author list re-confirmed."
+    },
+    {
+      "id": "gptff_metal",
+      "type": "node",
+      "category": "Transformer",
+      "label": "GPTFF-metal",
+      "year": 2026,
+      "author": "Zheng et al. (IOP CAS / Atomly)",
+      "x": 11860,
+      "y": 320,
+      "desc": "Metal/alloy specialization of the graph-based pre-trained transformer force field (GPTFF2), trained on OMat24 across 56 metallic elements. Graph network with Legendre-polynomial three-body angular terms and optional multi-head neighbour attention; predicts energy, forces and stress.",
+      "githubUrl": "https://github.com/atomly-materials-research-lab/GPTFF2",
+      "paperUrl": "https://arxiv.org/abs/2612.12825",
+      "isNew": true,
+      "coverage": [
+        "metals",
+        "alloys"
+      ],
+      "useCases": [
+        "molecular dynamics",
+        "materials property prediction"
+      ],
+      "properties": [
+        "energy",
+        "forces",
+        "stress"
+      ],
+      "frameworks": [
+        "ASE"
+      ],
+      "license": "MIT",
+      "maintenance": "experimental",
+      "lastReviewed": "2026-12-12",
+      "trainingData": [
+        "OMat24"
+      ],
+      "tags": [
+        "graph transformer",
+        "metals",
+        "alloys",
+        "OMat24"
+      ],
+      "supportsCharges": null,
+      "supportsSpins": null,
+      "elementsCovered": "56 metallic elements",
+      "numElements": 56,
+      "architecture": "gnn",
+      "usesAttention": true,
+      "entityType": "trained_model",
+      "architectureFamily": "GPTFF",
+      "trainingScope": "domain_specific",
+      "isFoundationModel": "unknown",
+      "accuracyEvidence": "arXiv:2612.12825 reports, on an OMat24 validation subset (397,129 configs, 56 metallic elements), a force-prioritized model with force MAE 78.9 meV/Å and an equal-weight model with energy MAE 19.0 meV/atom; validated on elastic constants, phonon dispersions, lattice thermal conductivity, melting points and vacancy migration. Abstract/snippet-level (arXiv egress blocked).",
+      "datasetEvidence": "arXiv:2612.12825: metal/alloy configurations selected from OMat24; pretrained GPTFF2-Metal weights in repo folder pretrained/OMAT24-Metal.",
+      "licenseEvidence": "github.com/atomly-materials-research-lab/GPTFF2: code under MIT license (confirmed via GitHub fetch).",
+      "trainedDatasets": [
+        "omat24"
+      ],
+      "verificationStatus": "partially_verified",
+      "verifiedSources": [
+        "https://arxiv.org/abs/2612.12825",
+        "https://github.com/atomly-materials-research-lab/GPTFF2"
+      ],
+      "lastVerifiedDate": "2026-12-12",
+      "verifiedBy": "llm_assisted",
+      "evidenceNotes": "2026-12-12 auto-update: arXiv:2612.12825 ('GPTFF-metal: A machine learning interatomic potential for metals and alloys validated across multiple properties', submitted ~2026-12-08, cond-mat.mtrl-sci, Atomly / IOP CAS group). Public repo github.com/atomly-materials-research-lab/GPTFF2 (MIT) confirmed via GitHub fetch: GPTFF2 = upgraded 'Graph-based Pretrained Transformer Force Field'; metal checkpoints GPTFF2-Metal-Energy / GPTFF2-Metal-Force in pretrained/OMAT24-Metal, a graph network with Legendre-polynomial three-body angular terms + optional multi-head neighbour attention predicting energy/forces/stress. ~1.22M parameters and accuracy figures from abstract/snippets; direct arXiv fetch blocked by network egress policy so full text not read. Sibling of the existing GPTFF-mol node (both from the GPTFF architecture). Charge/spin support and exact element list left unknown/approximate pending confirmation."
     },
     {
       "id": "trace",
@@ -11552,6 +11693,32 @@
       "description": "Successor in the Dral-group OMNI-P family of universal excited-state potentials; OMNI-P3x moves the series onto an AIMNet2 backbone and adds state-specific neural partial charges.",
       "edgeConfidence": "speculative",
       "edgeNotes": "Both are MLatom-ecosystem universal excited-state NNPs in the OMNI-P naming series (OMNI-P1 -> OMNI-P2x -> OMNI-P3x); OMNI-P3x switches its architecture base to AIMNet2 rather than ANI/MS-ANI, so the link is naming/lineage-level, not shared architecture."
+    },
+    {
+      "from": "mtp",
+      "to": "mirap",
+      "label": "Moment descriptors",
+      "description": "MIRAP ('Moment-Invariant Radial–Angular Potential') builds its atomic representation from moments of radial and angular neighbour lists, extending the moment-tensor descriptor philosophy of MTP into a universal, GPU-MD-co-designed potential family.",
+      "edgeConfidence": "probable",
+      "edgeNotes": "Abstract/snippet-level (arXiv:2612.16718): MIRAP uses moment descriptors over radial+angular neighbour lists and is named 'Moment-Invariant Radial–Angular'; conceptual descent from the moment-tensor/MTP descriptor family rather than literal code reuse. Kept probable."
+    },
+    {
+      "from": "nep89",
+      "to": "mirap",
+      "label": "GPU-MD co-design",
+      "dashed": true,
+      "description": "NEP89 and MIRAP are concurrent universal descriptor-based potentials each co-designed with a GPU-resident molecular-dynamics engine (GPUMD / LAMMPS-Kokkos) for very high MD throughput; parallel efforts rather than a descent.",
+      "edgeConfidence": "speculative",
+      "edgeNotes": "Abstract-level (2026-12-12): both are universal, descriptor/invariant-flavoured potentials emphasising GPU MD throughput; no stated architectural descent. Kept speculative/dashed."
+    },
+    {
+      "from": "gptff_mol",
+      "to": "gptff_metal",
+      "label": "GPTFF family",
+      "dashed": true,
+      "description": "GPTFF-metal and GPTFF-mol are sibling specializations of the GPTFF2 ('Graph-based Pretrained Transformer Force Field') architecture — GPTFF-metal targets metals/alloys (trained on OMat24) while GPTFF-mol targets organic molecules — rather than one descending from the other.",
+      "edgeConfidence": "speculative",
+      "edgeNotes": "Abstract/repo-level (2026-12-12): both from the Atomly / IOP CAS GPTFF line; shared architecture, different training domains. No descent — kept speculative/dashed."
     }
   ]
 }
