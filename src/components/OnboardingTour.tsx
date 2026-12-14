@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowRight,
   HelpCircle,
+  History,
   KeySquare,
   MousePointerClick,
   Palette,
@@ -76,6 +77,21 @@ const STEPS: Step[] = [
         tag. The category buttons toggle a single architectural family. Both
         the search query and the selected category live in the URL so views
         are shareable.
+      </p>
+    ),
+  },
+  {
+    title: "Watch the field grow",
+    Icon: History,
+    body: (
+      <p>
+        The <strong>History</strong> bar at the bottom of the map replays the
+        catalogue year by year. Press play, or drag the slider to see the
+        landscape as it stood in a given year. Each year&apos;s new models are
+        outlined in amber. Years come from each entry&apos;s curated release
+        year, and the counts cover what MLIP Hub catalogues, not every MLIP
+        ever published. Links like <code>?asof=2020</code> open the map at
+        that year.
       </p>
     ),
   },

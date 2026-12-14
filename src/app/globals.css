@@ -136,3 +136,22 @@ html.dark *::-webkit-scrollbar-thumb {
     outline-offset: 2px !important;
   }
 }
+
+/* Lineage edges fade in as they mount — most visibly while the history
+   scrubber adds models (and their links) to the map year by year. */
+@keyframes mliphub-edge-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.edge-fade-in {
+  animation: mliphub-edge-fade-in 500ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .edge-fade-in {
+    animation: none;
+  }
+}

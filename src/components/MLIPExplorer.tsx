@@ -47,6 +47,7 @@ import {
   getDataset,
 } from "@/data/datasets";
 import OnboardingTour from "@/components/OnboardingTour";
+import YearScrubber from "@/components/YearScrubber";
 
 // Subtle curation-status pill shown in the model detail panel (next to the
 // category badge). Mirrors the table's VerificationBadge styling. Driven by
@@ -354,6 +355,15 @@ const EDGE_CONFIDENCE_LABELS: Record<EdgeConfidence, string> = {
   unknown: "unverified",
 };
 const FORCE_OVERRIDES_STORAGE_KEY = "mliphub.forceOverrides";
+
+// History playback ("as of year" scrubber). Each release year is held for
+// HISTORY_STEP_MS; the present-day frame is held a little longer before the
+// map returns to its normal, un-highlighted state. Year granularity matches
+// the curated `year` field — month-level release dates are not curated.
+const HISTORY_STEP_MS = 1300;
+const HISTORY_FINAL_HOLD_MS = 2200;
+// Closest the history camera zooms in when only a handful of models exist.
+const HISTORY_MAX_SCALE = 1;
 
 const isLayoutMode = (value: string | null): value is LayoutMode =>
   value === "layered" || value === "force" || value === "timeline";
@@ -920,12 +930,24 @@ function TimelineAxis({
   columns,
   orientation,
   bottom,
+  cutoff = null,
 }: {
   columns: TimelineColumn[];
   orientation: TimelineOrientation;
   bottom: number;
+  // History scrubber cutoff: later years are faded as "not yet", the cutoff
+  // year itself is emphasised.
+  cutoff?: number | null;
 }) {
   if (columns.length === 0) return null;
+  const yearTone = (year: number) =>
+    cutoff === null
+      ? "text-slate-500 dark:text-slate-300"
+      : year > cutoff
+        ? "text-slate-400/50 dark:text-slate-600/60"
+        : year === cutoff
+          ? "text-blue-600 dark:text-blue-400"
+          : "text-slate-500 dark:text-slate-300";
 
   if (orientation === "vertical") {
     const last = columns[columns.length - 1];
@@ -947,7 +969,7 @@ function TimelineAxis({
             style={{ left: c.x, top: c.y + 6, width: c.width }}
           >
             <div className="flex items-center gap-2">
-              <span className="text-[0.9em] font-bold text-slate-500 dark:text-slate-300 tracking-wide whitespace-nowrap">
+              <span className={`text-[0.9em] font-bold tracking-wide whitespace-nowrap transition-colors duration-500 ${yearTone(c.year)}`}>
                 {timelineColumnLabel(c)}
               </span>
               <span className="h-px flex-1 bg-slate-300/70 dark:bg-slate-600/70" />
@@ -981,7 +1003,7 @@ function TimelineAxis({
         className="absolute pointer-events-none select-none"
         style={{ left: span.start, top: axisY - 44, width: span.end - span.start }}
       >
-        <div className="text-center text-[1.25em] font-bold text-slate-500 dark:text-slate-300 tracking-widest">
+        <div className={`text-center text-[1.25em] font-bold tracking-widest transition-colors duration-500 ${yearTone(year)}`}>
           {year}
         </div>
       </div>,
@@ -1038,6 +1060,32 @@ function TimelineAxis({
         key={`guide-${key}`}
         className="absolute pointer-events-none border-l border-dashed border-slate-200/70 dark:border-slate-800/70"
         style={{ left: c.x + CARD_WIDTH / 2, top: axisY + 24, height: axisBottom - axisY - 24 }}
+      />,
+    );
+  }
+
+  // Shade everything after the cutoff year as "not yet released", with a
+  // "now" rule halfway into the gutter that separates it from the past.
+  let futureStart: number | null = null;
+  if (cutoff !== null) {
+    for (const [year, span] of yearSpans) {
+      if (year > cutoff && (futureStart === null || span.start < futureStart)) {
+        futureStart = span.start;
+      }
+    }
+  }
+  if (futureStart !== null) {
+    const x = futureStart - TIMELINE_YEAR_GAP / 2;
+    marks.push(
+      <div
+        key="future-shade"
+        className="absolute pointer-events-none bg-slate-300/25 dark:bg-slate-950/40 border-l-2 border-dashed border-blue-400/70 dark:border-blue-500/60 transition-all duration-500 motion-reduce:transition-none"
+        style={{
+          left: x,
+          top: axisY - 52,
+          width: Math.max(TIMELINE_LEFT + totalWidth + CARD_WIDTH - x, 0),
+          height: axisBottom - axisY + 52,
+        }}
       />,
     );
   }
@@ -1329,6 +1377,11 @@ export default function MLIPExplorer() {
   const [hoveredEdgeIdx, setHoveredEdgeIdx] = useState<number | null>(null);
   const [forceOverrides, setForceOverrides] = useState<Record<string, Vec2>>({});
   const [viewCitationCopied, setViewCitationCopied] = useState(false);
+  // History scrubber: show only models released up to `yearCutoff` (null =
+  // no cutoff, the full present-day map). Positions never depend on the
+  // cutoff, so cards appear in place instead of the layout reflowing.
+  const [yearCutoff, setYearCutoff] = useState<number | null>(null);
+  const [historyPlaying, setHistoryPlaying] = useState(false);
   const CATEGORY_STYLES = CATEGORY_STYLES_DEFAULT;
   const CATEGORY_SWATCH = CATEGORY_SWATCH_DEFAULT;
   const BUCKET_STYLES = BUCKET_STYLES_DEFAULT;
@@ -1511,6 +1564,22 @@ export default function MLIPExplorer() {
     if (isCategoryFilter(cat)) setFilter(cat);
     const q = params.get("q");
     if (q) setQuery(q);
+    // ?asof=2018 — the map as it stood at the end of that year. Snapped down
+    // to the nearest release year; a year at or past the newest release is
+    // the full map, so it is dropped rather than stored.
+    const asof = Number(params.get("asof"));
+    if (Number.isInteger(asof) && asof > 0) {
+      const years = Array.from(
+        new Set(
+          INITIAL_NODES.filter((n): n is ModelNode => n.type === "node").map(
+            (n) => n.year,
+          ),
+        ),
+      ).sort((a, b) => a - b);
+      const newest = years[years.length - 1];
+      const snapped = years.filter((y) => y <= asof).pop();
+      if (snapped !== undefined && asof < newest) setYearCutoff(snapped);
+    }
     const modelParam = params.get("model");
     if (modelParam) {
       const target = modelParam.toLowerCase();
@@ -1574,6 +1643,10 @@ export default function MLIPExplorer() {
     else params.delete("model");
     if (layout !== "layered") params.set("layout", layout);
     else params.delete("layout");
+    // While the history animation runs the URL would churn every frame, so
+    // only a resting cutoff is written back.
+    if (yearCutoff !== null && !historyPlaying) params.set("asof", String(yearCutoff));
+    else params.delete("asof");
     // Multi-axis tag filters round-trip as comma-separated lists.
     const setOrDelete = (key: string, set: Set<string>) => {
       if (set.size > 0) params.set(key, Array.from(set).sort().join(","));
@@ -1588,7 +1661,7 @@ export default function MLIPExplorer() {
     const next = params.toString();
     const url = `${window.location.pathname}${next ? `?${next}` : ""}${window.location.hash}`;
     window.history.replaceState(null, "", url);
-  }, [filter, query, selectedNode, layout, tagFilters]);
+  }, [filter, query, selectedNode, layout, tagFilters, yearCutoff, historyPlaying]);
 
   // Escape closes the detail panel.
   useEffect(() => {
@@ -1840,6 +1913,12 @@ export default function MLIPExplorer() {
   const availableWidth = Math.max(viewport.width - 32, 320);
   const availableWidthWithSidebar = Math.max(viewport.width - sidebarSpace - 32, 320);
   const availableHeight = Math.max(viewport.height - HEADER_HEIGHT, 320);
+  // Screen width covered by the always-open filter panel on the left
+  // (left-4 + its w-72 / lg:w-80 width). On phones it is a collapsible
+  // overlay, so nothing is reserved. Programmatic camera moves (centring a
+  // selected card, framing a history frame) aim right of it.
+  const panelInset =
+    deviceType === "desktop" ? 336 : deviceType === "tablet" ? 304 : 0;
 
   // The vertical timeline is deliberately taller than any screen — it is a
   // scrolling feed, not a diagram to take in at once. Fitting its height would
@@ -1878,6 +1957,10 @@ export default function MLIPExplorer() {
   }, [availableHeight, availableWidth, baseScale, bounds.minX, bounds.minY, graphHeight, graphWidth, fitsWidthOnly]);
 
   const effectiveScale = baseScale * userScale;
+  // Latest user zoom for effects that must read it without re-running on
+  // every wheel tick (the history camera).
+  const userScaleRef = useRef(userScale);
+  userScaleRef.current = userScale;
   const pan = { x: basePan.x + userPan.x, y: basePan.y + userPan.y };
 
   // Reset the pan when the user closes the detail sidebar (selectedNode goes
@@ -1901,12 +1984,15 @@ export default function MLIPExplorer() {
     const pos = positionOf(selectedNode);
     const nodeCenterGraphX = pos.x + CARD_WIDTH / 2;
     const nodeCenterGraphY = pos.y + CARD_HEIGHT / 2;
-    const targetScreenX = availableWidthWithSidebar / 2;
+    // Centre in the strip between the filter panel and the detail sidebar.
+    // Centring on the whole sidebar-adjusted width put the card under the
+    // filter panel on ~1024px screens.
+    const targetScreenX = (panelInset + availableWidthWithSidebar) / 2;
     const targetScreenY = availableHeight / 2;
     const targetUserPanX = targetScreenX - basePan.x - nodeCenterGraphX * effectiveScale;
     const targetUserPanY = targetScreenY - basePan.y - nodeCenterGraphY * effectiveScale;
     setUserPan({ x: targetUserPanX, y: targetUserPanY });
-  }, [selectedNode, deviceType, availableWidthWithSidebar, availableHeight, basePan.x, basePan.y, effectiveScale, positionOf]);
+  }, [selectedNode, deviceType, availableWidthWithSidebar, availableHeight, basePan.x, basePan.y, effectiveScale, positionOf, panelInset]);
 
   // Clamp a userScale candidate so the resulting effective scale (baseScale
   // × userScale) stays inside the allowed display range. Used by both the
@@ -2173,6 +2259,235 @@ export default function MLIPExplorer() {
     };
   }, []);
 
+  // History scrubber data: each model's release year, how many models each
+  // year added, and the distinct release years the slider steps through.
+  const historyIndex = useMemo(() => {
+    const yearById = new Map<string, number>();
+    const perYear = new Map<number, number>();
+    for (const n of nodes) {
+      if (n.type !== "node") continue;
+      yearById.set(n.id, n.year);
+      perYear.set(n.year, (perYear.get(n.year) ?? 0) + 1);
+    }
+    const years = Array.from(perYear.keys()).sort((a, b) => a - b);
+    return { yearById, perYear, years, total: yearById.size };
+  }, [nodes]);
+
+  // A model (or an edge endpoint) is hidden when it was released after the
+  // cutoff. Unknown ids are never hidden.
+  const isHiddenByCutoff = useCallback(
+    (id: string) => {
+      if (yearCutoff === null) return false;
+      const year = historyIndex.yearById.get(id);
+      return year !== undefined && year > yearCutoff;
+    },
+    [yearCutoff, historyIndex],
+  );
+
+  const historyVisibleCount = useMemo(() => {
+    if (yearCutoff === null) return historyIndex.total;
+    let count = 0;
+    for (const [year, n] of historyIndex.perYear) if (year <= yearCutoff) count += n;
+    return count;
+  }, [yearCutoff, historyIndex]);
+
+  // Playback: advance one release year per tick, hold the present-day frame
+  // (newest year, highlighted) a little longer, then return to the normal
+  // map. Clearing the cutoff mid-play (the "show all" button) stops it.
+  useEffect(() => {
+    if (!historyPlaying) return;
+    if (yearCutoff === null) {
+      setHistoryPlaying(false);
+      return;
+    }
+    const { years } = historyIndex;
+    const newest = years[years.length - 1];
+    const atNewest = yearCutoff >= newest;
+    const handle = window.setTimeout(
+      () => {
+        if (atNewest) {
+          setYearCutoff(null);
+          setHistoryPlaying(false);
+          return;
+        }
+        const next = years.find((y) => y > yearCutoff);
+        setYearCutoff(next ?? null);
+      },
+      atNewest ? HISTORY_FINAL_HOLD_MS : HISTORY_STEP_MS,
+    );
+    return () => window.clearTimeout(handle);
+  }, [historyPlaying, yearCutoff, historyIndex]);
+
+  const toggleHistoryPlay = () => {
+    if (historyPlaying) {
+      setHistoryPlaying(false);
+      return;
+    }
+    const newest = historyIndex.years[historyIndex.years.length - 1];
+    // From the full map (or a pause on the final frame) playback restarts
+    // at the first release year; from anywhere else it resumes in place.
+    if (yearCutoff === null || yearCutoff >= newest) {
+      setYearCutoff(historyIndex.years[0]);
+    }
+    setHistoryPlaying(true);
+  };
+
+  const scrubHistory = (next: number | null) => {
+    setHistoryPlaying(false);
+    setYearCutoff(next);
+  };
+
+  // Keep the selection and the cutoff consistent. If the cutoff moved past a
+  // selected model (or an endpoint of a selected edge) the selection is
+  // dropped — the card is no longer on the map. If instead a hidden model was
+  // selected (e.g. from the search suggestions), the cutoff is lifted so the
+  // model the reader asked for is actually shown.
+  const prevCutoffRef = useRef<number | null>(yearCutoff);
+  useEffect(() => {
+    const cutoffChanged = prevCutoffRef.current !== yearCutoff;
+    prevCutoffRef.current = yearCutoff;
+    if (yearCutoff === null) return;
+    const selectionHidden =
+      (selectedNode !== null && isHiddenByCutoff(selectedNode.id)) ||
+      (selectedEdge !== null &&
+        (isHiddenByCutoff(selectedEdge.from) ||
+          isHiddenByCutoff(selectedEdge.to)));
+    if (!selectionHidden) return;
+    if (cutoffChanged) {
+      setSelectedNode(null);
+      setSelectedEdge(null);
+    } else {
+      setHistoryPlaying(false);
+      setYearCutoff(null);
+    }
+  }, [yearCutoff, selectedNode, selectedEdge, isHiddenByCutoff]);
+
+  // History camera. With a cutoff, the models released so far usually occupy
+  // a small corner of the full map (on the horizontal timeline the early
+  // years are a sliver at the far left, under the filter panel), so each
+  // frame zooms and pans to fit just the visible cards into the canvas area
+  // the panels leave free. As the field grows, the view pulls back, eased
+  // by the canvas transform transition. Clearing the cutoff restores the
+  // normal auto-fit.
+  //
+  // The vertical (phone) timeline is width-fitted and scrolls instead: it
+  // runs newest-first, so the cutoff year's band is scrolled to the top
+  // rather than leaving the reader above a long empty stretch of "future".
+  const historyFrameBox = useMemo(() => {
+    if (yearCutoff === null) return null;
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const n of positionedModels) {
+      if (n.year > yearCutoff) continue;
+      minX = Math.min(minX, n.x);
+      minY = Math.min(minY, n.y);
+      maxX = Math.max(maxX, n.x + CARD_WIDTH);
+      // Cards render taller than the nominal CARD_HEIGHT (see
+      // TIMELINE_LANE_ROW_HEIGHT), so leave room for the tallest.
+      maxY = Math.max(maxY, n.y + CARD_HEIGHT + 40);
+    }
+    if (!Number.isFinite(minX)) return null;
+    // Keep the year axis in frame on the horizontal timeline.
+    if (layout === "timeline" && timelineLayout.orientation === "horizontal") {
+      minY = Math.min(minY, TIMELINE_TOP - 20);
+    }
+    return { minX, minY, maxX, maxY };
+  }, [yearCutoff, positionedModels, layout, timelineLayout.orientation]);
+
+  const selectionOpen = selectedNode !== null || selectedEdge !== null;
+  const historyCameraPrevRef = useRef({ cutoff: yearCutoff, selectionOpen });
+  useEffect(() => {
+    const prev = historyCameraPrevRef.current;
+    historyCameraPrevRef.current = { cutoff: yearCutoff, selectionOpen };
+    const cutoffChanged = prev.cutoff !== yearCutoff;
+    const vertical =
+      layout === "timeline" && timelineLayout.orientation === "vertical";
+    const effective = baseScale * userScaleRef.current;
+
+    if (yearCutoff === null) {
+      // Only on the way back to the full map; otherwise the camera belongs
+      // to the reader and the regular auto-fit / selection effects.
+      if (!cutoffChanged) return;
+      if (vertical) {
+        setUserPan((p) => ({
+          x: p.x,
+          y: CANVAS_PADDING * baseScale - basePan.y - bounds.minY * effective,
+        }));
+      } else {
+        setUserScale(1);
+        setUserPan({ x: 0, y: 0 });
+      }
+      return;
+    }
+    // Opening a detail panel hands the camera to the selection auto-pan;
+    // closing one (which resets the pan) re-frames the current year.
+    if (selectionOpen && !cutoffChanged) return;
+
+    if (vertical) {
+      const bandTops = timelineLayout.columns
+        .filter((c) => c.year === yearCutoff)
+        .map((c) => c.y);
+      if (bandTops.length === 0) return;
+      const top = Math.min(...bandTops);
+      setUserPan((p) => ({
+        x: p.x,
+        y: CANVAS_PADDING * baseScale - basePan.y - top * effective,
+      }));
+      return;
+    }
+
+    const box = historyFrameBox;
+    if (!box || baseScale <= 0) return;
+    // Free canvas area in screen px: right of the filter panel (desktop /
+    // tablet) and above the scrubber. An open detail sidebar is deliberately
+    // ignored: fitting the frame into the strip it leaves made the cards
+    // unreadably small, and the selection auto-pan (which runs next, as the
+    // zoom changed) centres the selected card in that strip anyway.
+    const leftInset = panelInset;
+    const rightInset = 0;
+    const topInset = deviceType === "mobile" ? 56 : 16;
+    const bottomInset = deviceType === "mobile" ? 80 : 96;
+    const margin = 24;
+    const areaL = leftInset + margin;
+    const areaR = viewport.width - rightInset - margin;
+    const areaT = topInset;
+    const areaB = availableHeight - bottomInset;
+    if (areaR - areaL < 80 || areaB - areaT < 80) return;
+    const pad = 40;
+    const boxW = box.maxX - box.minX + pad * 2;
+    const boxH = box.maxY - box.minY + pad * 2;
+    const scale = Math.min(
+      HISTORY_MAX_SCALE,
+      Math.max(
+        MIN_DISPLAY_SCALE,
+        Math.min((areaR - areaL) / boxW, (areaB - areaT) / boxH),
+      ),
+    );
+    const cx = (box.minX + box.maxX) / 2;
+    const cy = (box.minY + box.maxY) / 2;
+    setUserScale(scale / baseScale);
+    setUserPan({
+      x: (areaL + areaR) / 2 - cx * scale - basePan.x,
+      y: (areaT + areaB) / 2 - cy * scale - basePan.y,
+    });
+  }, [
+    yearCutoff,
+    selectionOpen,
+    layout,
+    timelineLayout,
+    historyFrameBox,
+    baseScale,
+    basePan.x,
+    basePan.y,
+    bounds.minY,
+    deviceType,
+    panelInset,
+    viewport.width,
+    availableHeight,
+  ]);
+
   // Filter + layering. Nodes that don't match the current category filter or
   // the free-text search query are dimmed rather than removed so the overall
   // landscape shape stays legible while the user narrows in.
@@ -2231,11 +2546,16 @@ export default function MLIPExplorer() {
         (filter !== "All" && n.category !== filter) ||
         !matchesQuery(n) ||
         !matchesTags(n);
-      return { ...n, dimmed };
+      // History scrubber: models released after the cutoff are hidden (not
+      // merely dimmed — they did not exist yet), and the cutoff year's own
+      // releases are highlighted as the frame's new arrivals.
+      const hidden = yearCutoff !== null && n.year > yearCutoff;
+      const fresh = yearCutoff !== null && n.year === yearCutoff;
+      return { ...n, dimmed, hidden, fresh };
     });
 
     return { groups: fittedGroups, items };
-  }, [fittedGroups, positionedModels, filter, query, tagFilters]);
+  }, [fittedGroups, positionedModels, filter, query, tagFilters, yearCutoff]);
 
   // Orthogonal edge router. Returns an SVG path string that:
   // - exits the source card from the side nearest the target
@@ -2459,6 +2779,9 @@ export default function MLIPExplorer() {
   const visibleEdgeIdx = useMemo(() => {
     const visible = new Set<number>();
     edges.forEach((edge, idx) => {
+      // An edge into the future (either endpoint past the history cutoff)
+      // is never drawn, whatever else is selected or toggled.
+      if (isHiddenByCutoff(edge.from) || isHiddenByCutoff(edge.to)) return;
       const isSelectedEdge =
         selectedEdge?.from === edge.from && selectedEdge?.to === edge.to;
       if (isSelectedEdge) {
@@ -2480,7 +2803,7 @@ export default function MLIPExplorer() {
       }
     });
     return visible;
-  }, [edges, selectedEdge, selectedNode, showConnections, showUnverifiedEdges]);
+  }, [edges, selectedEdge, selectedNode, showConnections, showUnverifiedEdges, isHiddenByCutoff]);
 
   // Resolve an edge's SVG path and label anchor for the active layout. Shared
   // by the renderer and the label de-overlap pass below so both agree on
@@ -2737,7 +3060,7 @@ export default function MLIPExplorer() {
         return (
           <g
             key={idx}
-            className="transition-opacity duration-500"
+            className="edge-fade-in transition-opacity duration-500"
             style={{ pointerEvents: "none" }}
             aria-hidden="true"
           >
@@ -2768,7 +3091,7 @@ export default function MLIPExplorer() {
       return (
         <g
           key={idx}
-          className="transition-opacity duration-500"
+          className="edge-fade-in transition-opacity duration-500"
           style={{ pointerEvents: "none" }}
           aria-hidden="true"
         >
@@ -2910,7 +3233,7 @@ export default function MLIPExplorer() {
     fromId: string,
     direction: "up" | "down" | "left" | "right",
   ) => {
-    const visible = processedNodes.items.filter((n) => !n.dimmed);
+    const visible = processedNodes.items.filter((n) => !n.dimmed && !n.hidden);
     const current = visible.find((n) => n.id === fromId);
     if (!current) return;
 
@@ -3031,6 +3354,7 @@ export default function MLIPExplorer() {
     const trimmed = query.trim();
     if (trimmed) parts.push(`search="${trimmed}"`);
     parts.push(`layout=${layout}`);
+    if (yearCutoff !== null) parts.push(`as of=${yearCutoff}`);
     if (selectedNode) parts.push(`selected=${selectedNode.label}`);
     if (tagFilters.equivariance.size)
       parts.push(`equivariance=${Array.from(tagFilters.equivariance).sort().join(",")}`);
@@ -3585,6 +3909,7 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                 columns={timelineLayout.columns}
                 orientation={timelineLayout.orientation}
                 bottom={bounds.maxY}
+                cutoff={yearCutoff}
               />
             )}
 
@@ -3725,14 +4050,29 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                     setNodeDragId(null);
                   }}
                   onKeyDown={(e) => handleNodeKeyDown(e, node)}
-                  tabIndex={node.dimmed ? -1 : 0}
-                  className={`node-card absolute w-[176px] p-3 rounded-xl border-2 text-left transition-all duration-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-400 focus-visible:ring-offset-2 dark:focus-visible:ring-blue-500
+                  tabIndex={node.dimmed || node.hidden ? -1 : 0}
+                  aria-hidden={node.hidden || undefined}
+                  className={`node-card absolute w-[176px] p-3 rounded-xl border-2 text-left transition-all ${
+                    yearCutoff !== null || historyPlaying ? "duration-500" : "duration-200"
+                  } motion-reduce:transition-none focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-400 focus-visible:ring-offset-2 dark:focus-visible:ring-blue-500
                     ${styleClass} ${
                     isSelected
                       ? "ring-4 ring-blue-200 dark:ring-blue-700 scale-105 z-20"
-                      : "hover:scale-105 z-10 shadow-md dark:shadow-slate-950/40"
+                      : node.fresh
+                        ? "ring-4 ring-amber-300 dark:ring-amber-400/70 shadow-lg shadow-amber-300/50 dark:shadow-amber-900/40 hover:scale-105 z-10"
+                        : "hover:scale-105 z-10 shadow-md dark:shadow-slate-950/40"
                   }
-                    ${node.dimmed ? "opacity-20 grayscale" : "opacity-100"}
+                    ${
+                      // Hidden = released after the history cutoff. `invisible`
+                      // also drops it from hit-testing and the a11y tree; it
+                      // flips only at the end of the fade-out, so cards still
+                      // fade in and out.
+                      node.hidden
+                        ? "opacity-0 scale-75 invisible pointer-events-none"
+                        : node.dimmed
+                          ? "opacity-20 grayscale"
+                          : "opacity-100"
+                    }
                     ${isDraggable ? "cursor-grab active:cursor-grabbing" : ""}
                   `}
                   style={{ left: node.x, top: node.y }}
@@ -3799,6 +4139,43 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
           </div>
           )}
         </div>
+
+        {/* HISTORY SCRUBBER — bottom of the canvas. On desktop/tablet it
+            starts to the right of the filter panel (which can run nearly the
+            full canvas height) and, on desktop, stops short of an open detail
+            sidebar. On tablet an open sidebar would leave it too narrow, so
+            it steps aside until the panel closes; on phones the detail
+            drawer covers the screen anyway. */}
+        {canvasReady &&
+          !(deviceType === "tablet" && (selectedNode || selectedEdge)) && (
+            <div
+              className={`absolute z-20 flex justify-center pointer-events-none ${
+                deviceType === "mobile"
+                  ? "left-2 right-2 bottom-2"
+                  : `bottom-4 left-[20rem] lg:left-[22rem] ${
+                      selectedNode || selectedEdge ? "right-[25rem]" : "right-4"
+                    }`
+              }`}
+            >
+              <div className="w-full max-w-xl">
+                <YearScrubber
+                  years={historyIndex.years}
+                  cutoff={yearCutoff}
+                  onChange={scrubHistory}
+                  playing={historyPlaying}
+                  onTogglePlay={toggleHistoryPlay}
+                  visibleCount={historyVisibleCount}
+                  totalCount={historyIndex.total}
+                  addedCount={
+                    yearCutoff === null
+                      ? 0
+                      : historyIndex.perYear.get(yearCutoff) ?? 0
+                  }
+                  compact={deviceType === "mobile"}
+                />
+              </div>
+            </div>
+          )}
 
         {/* FILTER + ZOOM CONTROL */}
         <div
