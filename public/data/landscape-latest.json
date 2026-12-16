@@ -9736,6 +9736,69 @@
       "lastVerifiedDate": "2026-12-08",
       "verifiedBy": "llm_assisted",
       "evidenceNotes": "2026-12-08 auto-update: arXiv 2612.07616 ('HyFF: Atomic Foundation Models on the Speed–Accuracy Frontier', submitted 2026-12-04) corroborated via multiple web searches; the Tencent-Hunyuan/Hyra-results repository was cloned and its AI4Science/hyff/README.md and CITATION.cff read directly in-session (code + weights, Apache-2.0). HyFF is a family of eleven conservative message-passing potentials: V1 (presto, vivace, moderato, andante, largo) carry scalar/vector/rank-2 Cartesian tensor features (ℓ≤2) with per-element expert networks (hasMultipleExperts=true: active-params-per-atom << total params, e.g. presto 0.05M of 2.31M); largo adds edge-frame-mixing, global charge/spin attention and latent-charge electrostatics. V1.5 `-flash` models use tabulated-spline Cartesian blocks (C³ switching + ZBL for materials) for sub-ms MD; `-pro` models use a compact 24.4M six-layer l_max=5, m_max=2 SO(3)/SO(2) architecture with antipodal spherical-grid FFNs and physical long-range (Ewald/SPME for crystals; charge equilibration + dipoles + dispersion for molecules). Category recorded Equivariant; equivariance=constrained. author recorded 'Hyra Team (Tencent Hunyuan)' (arXiv lists Zihan Wang; CITATION.cff credits 'Hyra Team'). numElements=94 from the materials models' H–Pu coverage (molecular models H–Bi / 83 elements). Speed/accuracy tiers are author-reported (H20 GPUs; models not yet submitted to the public Matbench Discovery leaderboard, with a noted possible train/benchmark overlap caveat); full technical-report PDF not read (arXiv/HF egress-blocked). trainedDatasets omit 'MDR Phonon PBE' (no registry entry) — kept in free-form trainingData."
+    },
+    {
+      "id": "tucip",
+      "type": "node",
+      "category": "Equivariant",
+      "label": "TUCIP",
+      "year": 2026,
+      "author": "Polat, Kurban, Serpedin, Kurban",
+      "x": 12140,
+      "y": 150,
+      "desc": "Conservative O(3)-equivariant potential anchoring one anisotropic Gaussian cloud per atom plus k mobile valence clouds whose positions/shapes capture local overlap, electrostatic screening and dispersion. Trained on energies+forces; evaluated on SPICE-MACE-OFF and QM7-X.",
+      "githubUrl": "https://github.com/KurbanIntelligenceLab/TUCIP",
+      "paperUrl": "https://arxiv.org/abs/2612.21153",
+      "isNew": true,
+      "coverage": [
+        "small organic molecules",
+        "biomolecules / solvated proteins"
+      ],
+      "useCases": [
+        "molecular MD",
+        "biomolecular force fields",
+        "dispersion / electrostatics-aware potentials"
+      ],
+      "properties": [
+        "energy",
+        "forces",
+        "dipole"
+      ],
+      "tags": [
+        "equivariant",
+        "O(3)",
+        "Gaussian clouds",
+        "molecular",
+        "Triton kernels"
+      ],
+      "supportsCharges": null,
+      "supportsSpins": null,
+      "elementsCovered": "organic / biomolecular main-group chemistry (evaluated on SPICE-MACE-OFF and QM7-X; reference code examples use H, O)",
+      "trainedDatasets": [
+        "spice"
+      ],
+      "trainingData": [
+        "SPICE-MACE-OFF (training/eval subsets)",
+        "QM7-X (out-of-distribution dipole probe)"
+      ],
+      "equivariance": "constrained",
+      "architecture": "gnn",
+      "longRange": false,
+      "entityType": "architecture",
+      "architectureFamily": "TUCIP (anisotropic Gaussian-cloud O(3)-equivariant potential)",
+      "trainingScope": "domain_specific",
+      "isFoundationModel": "unknown",
+      "accuracyTier": "high",
+      "accuracyEvidence": "arXiv 2612.21153 abstract/HTML + KurbanIntelligenceLab/TUCIP README (web search + GitHub repo fetched 2026-12-16; direct arXiv fetch egress-blocked): on 528 BEGDB non-covalent geometries TUCIP1 reports 0.210 kcal/mol energy RMSE, ~41% below MACE-OFF23(L) (0.357); results also reported across SPICE-MACE-OFF subsets and a QM7-X dipole probe on 25 unseen molecular graphs. Developer-reported preprint numbers; not independently reproduced.",
+      "benchmarkContext": "SPICE-MACE-OFF (mean over seven subsets) and BEGDB non-covalent interaction geometries for energy/force accuracy; QM7-X dipole probe on unseen molecular graphs; single-GPU memory footprint for a 2,002-atom solvated protein.",
+      "verificationStatus": "partially_verified",
+      "verifiedSources": [
+        "https://arxiv.org/abs/2612.21153",
+        "https://github.com/KurbanIntelligenceLab/TUCIP"
+      ],
+      "lastVerifiedDate": "2026-12-16",
+      "verifiedBy": "llm_assisted",
+      "evidenceNotes": "2026-12-16 auto-update: arXiv 2612.21153 ('Tunable Unbound Clouds for Interatomic Potentials', Can Polat, Mustafa Kurban, Erchin Serpedin, Hasan Kurban; Kurban Intelligence Lab; submitted 2026-12-13) corroborated across multiple independent web-search passes, and the public GitHub repo KurbanIntelligenceLab/TUCIP (MIT license, 8 commits) was fetched in-session and its README read. TUCIP is a conservative O(3)-equivariant interatomic potential (category Equivariant / equivariance constrained): each atom anchors an anisotropic Gaussian cloud and carries k mobile valence clouds (default k=1; k=0 lowers force-evaluation cost), whose positions and shapes encode local overlap, electrostatic screening and dispersion. Trained on energies and forces only; forces are the negative position gradient of the energy (conservative). Implemented with custom sparse-graph Triton autograd kernels. supportsCharges/supportsSpins left null — it predicts dipoles (QM7-X probe) but the README does not state charge/spin inputs. elementsCovered is descriptive: the README does not enumerate elements; examples use H and O and evaluation is on SPICE-MACE-OFF / QM7-X organic-biomolecular chemistry, so trainedDatasets links 'spice' (SPICE-MACE-OFF) only and QM7-X is kept as a free-form OOD-probe note. entityType architecture so isFoundationModel left 'unknown'. Direct arXiv/mirror fetch blocked by session network egress policy, so the full paper PDF was not read; accuracy numbers are preprint/author-reported."
     }
   ],
   "groups": [
@@ -11612,6 +11675,15 @@
       "description": "FlashCart's reference model is trained and benchmarked on SPICE-MACE-OFF — the SPICE subset used to train MACE-OFF — reporting lower energy/force errors and ~10x faster inference than a large transformer baseline on that organic/biomolecular chemistry.",
       "edgeConfidence": "speculative",
       "edgeNotes": "Abstract/snippet-level (2026-10-14): data/benchmark link, not architectural descent — FlashCart (arXiv 2610.06409) uses the SPICE-MACE-OFF dataset associated with MACE-OFF. Kept speculative/dashed. Direct arXiv fetch blocked by network egress policy."
+    },
+    {
+      "from": "mace_off",
+      "to": "tucip",
+      "label": "SPICE-MACE-OFF baseline",
+      "dashed": true,
+      "description": "TUCIP is trained and benchmarked on SPICE-MACE-OFF — the SPICE subset used to train MACE-OFF23 — and positions itself against MACE-OFF23(L), reporting lower non-covalent energy RMSE with an anisotropic Gaussian-cloud O(3)-equivariant design rather than tensor-product message passing. Data/benchmark link, not architectural descent.",
+      "edgeConfidence": "probable",
+      "edgeNotes": "Abstract/snippet-level + GitHub README (2026-12-16): TUCIP (arXiv 2612.21153, Kurban Intelligence Lab, submitted 2026-12-13) uses the SPICE-MACE-OFF dataset associated with MACE-OFF and reports 0.210 kcal/mol RMSE on 528 BEGDB geometries, ~41% below MACE-OFF23(L). Shared dataset/comparison baseline, distinct architecture (Gaussian clouds vs MACE tensor-product message passing). Direct arXiv fetch blocked by network egress policy; repo KurbanIntelligenceLab/TUCIP read in-session."
     },
     {
       "from": "mace",
