@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, Plus, X } from "lucide-react";
 import type { ModelNode } from "@/data/landscape";
 
-import { datasetList, theoryList, trainingSearch } from "@/data/training";
+import { datasetList, levelLabel, theoryList, trainingSearch } from "@/data/training";
 
 const MAX_COMPARE = 4;
 
@@ -153,7 +153,7 @@ const FIELDS: Field[] = [
         .filter(Boolean)
         .join(" | ") || "—",
     render: (m) => (
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1 max-md:[&>a]:py-3 max-md:[&>a]:text-sm">
         {m.hostedUrl && (
           <a href={m.hostedUrl} target="_blank" rel="noreferrer"
             className="text-zinc-700 dark:text-zinc-300 underline text-xs">
@@ -194,12 +194,70 @@ const FIELDS: Field[] = [
     label: "Description",
     text: (m) => m.desc,
     render: (m) => (
-      <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+      <p className="text-sm md:text-xs leading-relaxed text-slate-600 dark:text-slate-300">
         {m.desc}
       </p>
     ),
   },
 ];
+
+// Keep the table and CSV in their original order.
+const isTrainingField = (field: Field) =>
+  field.key === "trainedDatasets" || field.key === "levelsOfTheory";
+const MOBILE_FIELDS = [
+  ...FIELDS.filter(isTrainingField),
+  ...FIELDS.filter((field) => !isTrainingField(field)),
+];
+
+function MobileValue({ field, model }: { field: Field; model: ModelNode }) {
+  if (field.key === "levelsOfTheory" && model.levelsOfTheory?.length) {
+    return (
+      <ul className="list-disc pl-4 space-y-1.5 marker:text-slate-400">
+        {model.levelsOfTheory.map((level, i) => (
+          <li key={i}>{levelLabel(level)}</li>
+        ))}
+      </ul>
+    );
+  }
+  return <>{field.render(model)}</>;
+}
+
+function MobileComparison({ selected }: { selected: ModelNode[] }) {
+  return (
+    <div className="mt-5 space-y-3 md:hidden">
+      {MOBILE_FIELDS.map((field) => (
+        <details
+          key={field.key}
+          open={isTrainingField(field) || field.key === "license"}
+          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
+        >
+          <summary className="cursor-pointer px-3 py-3 text-sm font-semibold text-slate-900 dark:text-slate-100 marker:text-slate-400">
+            {field.label}
+          </summary>
+          <dl className="text-sm [overflow-wrap:anywhere]">
+            {selected.map((m) => (
+              <div
+                key={m.id}
+                className={`grid border-t border-slate-100 dark:border-slate-800 px-3 py-2.5 ${
+                  ["levelsOfTheory", "desc", "trainingData"].includes(field.key)
+                    ? "gap-1"
+                    : "grid-cols-[35%_1fr] gap-3"
+                }`}
+              >
+                <dt className="font-medium text-slate-600 dark:text-slate-400">
+                  {m.label}
+                </dt>
+                <dd className="min-w-0 text-slate-900 dark:text-slate-100">
+                  <MobileValue field={field} model={m} />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      ))}
+    </div>
+  );
+}
 
 const escapeCsvCell = (v: string): string => {
   const needsQuote = /[",\n]/.test(v);
@@ -326,15 +384,18 @@ export default function CompareView({
         </p>
       ) : (
         <>
-        <div className="mt-6 flex items-center justify-between gap-3">
+        <div className="mt-4 md:mt-6 flex flex-wrap items-center justify-between gap-2 md:gap-3">
+          <p aria-live="polite" className="text-sm font-medium text-slate-700 dark:text-slate-200 md:hidden">
+            {selected.length} of {MAX_COMPARE} selected
+          </p>
           {selected.length < MAX_COMPARE ? (
-            <p className="text-sm text-slate-500 dark:text-slate-400">
+            <p className="hidden md:block text-sm text-slate-500 dark:text-slate-400">
               Add up to {MAX_COMPARE - selected.length} more model
               {MAX_COMPARE - selected.length === 1 ? "" : "s"} to compare side
               by side.
             </p>
           ) : (
-            <p className="text-sm text-slate-500 dark:text-slate-400">
+            <p className="hidden md:block text-sm text-slate-500 dark:text-slate-400">
               Comparison full — remove a model to add another.
             </p>
           )}
@@ -342,13 +403,37 @@ export default function CompareView({
             type="button"
             onClick={downloadCsv}
             aria-label={`Download the current comparison of ${selected.length} models as a CSV file`}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition shrink-0"
+            className="inline-flex min-h-11 md:min-h-0 items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition shrink-0"
           >
             <Download size={14} aria-hidden="true" /> Download CSV
           </button>
         </div>
+        <ul className="mt-2 grid grid-cols-2 gap-2 md:hidden" aria-label="Selected models">
+          {selected.map((m) => (
+            <li
+              key={m.id}
+              className="flex items-center rounded-lg bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-200 border border-blue-200 dark:border-blue-900"
+            >
+              <Link
+                href={`/?model=${encodeURIComponent(m.id)}`}
+                className="flex min-h-11 flex-1 items-center pl-2 py-1 text-sm font-medium [overflow-wrap:anywhere] hover:underline"
+              >
+                {m.label}
+              </Link>
+              <button
+                type="button"
+                onClick={() => removeModel(m.id)}
+                aria-label={`Remove ${m.label} from comparison`}
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900"
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+        <MobileComparison selected={selected} />
         <div
-          className="mt-3 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800"
+          className="hidden md:block mt-3 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800"
           tabIndex={0}
           role="region"
           aria-label="Side-by-side model comparison"
@@ -440,9 +525,9 @@ function ModelPicker({
   }, [remaining, query]);
 
   return (
-    <div>
+    <div className={full ? "hidden md:block" : undefined}>
       <label className="block">
-        <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
+        <span className="hidden md:inline text-sm font-medium text-slate-700 dark:text-slate-200">
           Add a model
         </span>
         <input
@@ -452,31 +537,34 @@ function ModelPicker({
           placeholder={
             full
               ? "Comparison full — remove a model to add another"
-              : "Search a model name, author, or tag…"
+              : "Search models, datasets or theory"
           }
           aria-label="Search to add a model to the comparison"
           disabled={full}
-          className="mt-1 w-full max-w-md px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:opacity-50"
+          className="md:mt-1 w-full md:max-w-md min-h-11 md:min-h-0 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-base md:text-sm text-slate-700 dark:text-slate-200 placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:opacity-50"
         />
       </label>
       {!full && (
-        <ul className="mt-2 flex flex-wrap gap-2" aria-label="Suggestions">
-          {filtered.map((m) => (
-            <li key={m.id}>
+        <ul className="mt-2 grid grid-cols-2 md:flex flex-wrap gap-2" aria-label="Suggestions">
+          {filtered.map((m, index) => (
+            <li key={m.id} className={!query.trim() && index >= 4 ? "hidden md:block" : undefined}>
               <button
                 type="button"
                 onClick={() => onAdd(m.id)}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+                className="inline-flex w-full h-full min-h-11 md:min-h-0 items-center gap-1.5 md:gap-1 px-2 py-1 rounded-lg md:rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-left text-sm md:text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
               >
-                <Plus size={12} aria-hidden="true" /> {m.label}
-                <span className="text-slate-400 dark:text-slate-500">
-                  · {m.year}
+                <Plus size={12} className="shrink-0 text-blue-600 dark:text-blue-400 md:text-current" aria-hidden="true" />
+                <span className="[overflow-wrap:anywhere]">
+                  {m.label}
+                  <span className="block md:inline text-xs text-slate-500 dark:text-slate-400">
+                    <span className="hidden md:inline"> · </span>{m.year}
+                  </span>
                 </span>
               </button>
             </li>
           ))}
           {filtered.length === 0 && (
-            <li className="text-xs text-slate-500 dark:text-slate-400">
+            <li className="col-span-2 text-sm md:text-xs text-slate-500 dark:text-slate-400">
               No matches.
             </li>
           )}

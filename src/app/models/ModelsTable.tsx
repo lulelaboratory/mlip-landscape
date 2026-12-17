@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, GitCompare, Search } from "lucide-react";
 import {
   effectiveVerificationStatus,
@@ -15,6 +15,17 @@ type SortKey = "label" | "year" | "category" | "license" | "maintenance";
 type SortDir = "asc" | "desc";
 
 const MAX_COMPARE = 4;
+
+// Match Tailwind's md breakpoint. Render one catalogue at a time so the
+// desktop table and phone cards don't double the DOM and keyboard controls.
+const TABLE_QUERY = "(min-width: 768px)";
+function subscribeLayout(onChange: () => void) {
+  const media = window.matchMedia(TABLE_QUERY);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+const isTableLayout = () => window.matchMedia(TABLE_QUERY).matches;
+const serverTableLayout = () => true;
 
 type ChargeSpinFilter = "any" | "yes" | "no" | "unknown";
 
@@ -42,6 +53,9 @@ const COLUMNS: ReadonlyArray<{
   { key: "maintenance", label: "Maintenance" },
 ];
 
+const theorySummary = (model: ModelNode) =>
+  [...new Set(model.levelsOfTheory?.map((entry) => entry.theory))].join(", ") || "—";
+
 const compareNullable = (a: string | undefined, b: string | undefined) => {
   if (!a && !b) return 0;
   if (!a) return 1;
@@ -50,6 +64,12 @@ const compareNullable = (a: string | undefined, b: string | undefined) => {
 };
 
 export default function ModelsTable({ models }: { models: ModelNode[] }) {
+  const showTable = useSyncExternalStore(
+    subscribeLayout,
+    isTableLayout,
+    serverTableLayout,
+  );
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>("year");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
   const [query, setQuery] = useState("");
@@ -57,6 +77,12 @@ export default function ModelsTable({ models }: { models: ModelNode[] }) {
   const [chargesFilter, setChargesFilter] = useState<ChargeSpinFilter>("any");
   const [spinsFilter, setSpinsFilter] = useState<ChargeSpinFilter>("any");
   const [elementsFilter, setElementsFilter] = useState<string>("");
+
+  const filterCount = [
+    chargesFilter !== "any",
+    spinsFilter !== "any",
+    Boolean(elementsFilter.trim()),
+  ].filter(Boolean).length;
 
   const toggleCompare = (id: string) => {
     setCompareSelection((prev) => {
@@ -145,9 +171,9 @@ export default function ModelsTable({ models }: { models: ModelNode[] }) {
 
   return (
     <div>
-      <label className="block mb-4">
+      <label className="block mb-2 md:mb-4">
         <span className="sr-only">Filter models</span>
-        <span className="relative block max-w-sm">
+        <span className="relative block md:max-w-sm">
           <Search
             size={14}
             aria-hidden="true"
@@ -157,53 +183,88 @@ export default function ModelsTable({ models }: { models: ModelNode[] }) {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter by name, author, tag…"
+            placeholder="Search name, data, theory…"
             aria-label="Filter the model table by name, author, category, license, tag, elements, training dataset, or level of theory"
-            className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-400 dark:focus:ring-blue-500"
+            className="w-full min-h-11 md:min-h-0 pl-9 pr-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-400 dark:focus:ring-blue-500"
           />
         </span>
       </label>
 
+      <div className="mb-3 flex items-center gap-2 text-sm md:hidden">
+        <button
+          type="button"
+          aria-expanded={filtersOpen}
+          aria-controls="model-filters"
+          onClick={() => setFiltersOpen(!filtersOpen)}
+          className={`min-h-11 rounded-lg border px-3 font-medium ${
+            filtersOpen || filterCount
+              ? "border-blue-300 bg-blue-50 text-blue-800 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-200"
+              : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
+          }`}
+        >
+          Filters{filterCount > 0 && ` (${filterCount})`}
+        </button>
+        <select
+          aria-label="Sort models by"
+          value={sortKey}
+          onChange={(e) => onSort(e.target.value as SortKey)}
+          className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 dark:border-slate-700 dark:bg-slate-900"
+        >
+          {COLUMNS.map(({ key, label }) => (
+            <option key={key} value={key}>{label}</option>
+          ))}
+        </select>
+        <button
+          type="button"
+          onClick={() => onSort(sortKey)}
+          aria-label={`Sort ${sortDir === "desc" ? "ascending" : "descending"}`}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
+        >
+          {sortDir === "desc" ? <ArrowDown size={18} /> : <ArrowUp size={18} />}
+        </button>
+      </div>
+
       <div
+        id="model-filters"
         role="group"
         aria-label="Capability filters"
-        className="mb-4 flex flex-wrap items-end gap-3 text-sm"
+        className={`mb-4 ${filtersOpen ? "grid" : "hidden"} grid-cols-2 items-end gap-3 text-sm md:flex md:flex-wrap`}
       >
-        <label className="flex flex-col gap-1">
+        <label className="flex min-w-0 flex-col gap-1">
           <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-            Supports charges
+            <span className="hidden md:inline">Supports </span>Charges
           </span>
           <select
             value={chargesFilter}
             onChange={(e) => setChargesFilter(e.target.value as ChargeSpinFilter)}
             aria-label="Filter models by whether they support charges"
-            className="px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-400 dark:focus:ring-blue-500"
+            className="min-w-0 min-h-11 md:min-h-0 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-400 dark:focus:ring-blue-500"
           >
             <option value="any">Any</option>
             <option value="yes">Yes</option>
             <option value="no">No</option>
-            <option value="unknown">Unknown / —</option>
+            <option value="unknown">Unknown</option>
           </select>
         </label>
-        <label className="flex flex-col gap-1">
+        <label className="flex min-w-0 flex-col gap-1">
           <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-            Supports spins
+            <span className="hidden md:inline">Supports </span>Spins
           </span>
           <select
             value={spinsFilter}
             onChange={(e) => setSpinsFilter(e.target.value as ChargeSpinFilter)}
             aria-label="Filter models by whether they support spins"
-            className="px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-400 dark:focus:ring-blue-500"
+            className="min-w-0 min-h-11 md:min-h-0 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-400 dark:focus:ring-blue-500"
           >
             <option value="any">Any</option>
             <option value="yes">Yes</option>
             <option value="no">No</option>
-            <option value="unknown">Unknown / —</option>
+            <option value="unknown">Unknown</option>
           </select>
         </label>
-        <label className="flex flex-col gap-1">
+        <label className="col-span-2 flex min-w-0 flex-col gap-1">
           <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-            Elements covered contains
+            Elements covered
           </span>
           <input
             type="search"
@@ -211,11 +272,36 @@ export default function ModelsTable({ models }: { models: ModelNode[] }) {
             onChange={(e) => setElementsFilter(e.target.value)}
             placeholder="e.g. H, C, N or '89 elements'"
             aria-label="Filter models whose elements covered contains all of these tokens"
-            className="px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-400 dark:focus:ring-blue-500 min-w-[14rem]"
+            className="min-w-0 min-h-11 md:min-h-0 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-400 dark:focus:ring-blue-500 md:min-w-[14rem]"
           />
         </label>
       </div>
 
+      {!showTable ? (
+        <>
+          <p role="status" className="mb-2 text-sm text-slate-600 dark:text-slate-400">
+            {sorted.length} of {models.length} models
+          </p>
+          {sorted.length === 0 ? (
+            <p className="py-6 text-center text-sm">No models match these filters.</p>
+          ) : (
+            <ul className="grid grid-cols-1 gap-3">
+              {sorted.map((model) => {
+                const checked = compareSelection.includes(model.id);
+                return (
+                  <ModelCard
+                    key={model.id}
+                    model={model}
+                    checked={checked}
+                    disabled={!checked && compareSelection.length >= MAX_COMPARE}
+                    onToggle={() => toggleCompare(model.id)}
+                  />
+                );
+              })}
+            </ul>
+          )}
+        </>
+      ) : (
       <div
         className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800"
         role="region"
@@ -387,7 +473,7 @@ export default function ModelsTable({ models }: { models: ModelNode[] }) {
                   <span className="block max-w-xs whitespace-normal text-xs">{datasetList(m)}</span>
                 </td>
                 <td className="px-3 py-2 whitespace-normal text-xs" title={theoryList(m)}>
-                  {[...new Set(m.levelsOfTheory?.map((entry) => entry.theory))].join(", ") || "—"}
+                  {theorySummary(m)}
                 </td>
                 <td className="px-3 py-2">
                   <VerificationBadge status={effectiveVerificationStatus(m)} />
@@ -411,8 +497,9 @@ export default function ModelsTable({ models }: { models: ModelNode[] }) {
           </tbody>
         </table>
       </div>
+      )}
 
-      <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+      <p className="hidden md:block mt-3 text-xs text-slate-500 dark:text-slate-400">
         Showing {sorted.length} of {models.length} models. Click a model name to
         open it in the interactive landscape. Tick the checkboxes to compare
         models side by side.
@@ -422,36 +509,124 @@ export default function ModelsTable({ models }: { models: ModelNode[] }) {
         <div
           role="status"
           aria-live="polite"
-          // Position is clamped above the safe-area bottom inset on notched
-          // phones so the pill never sits under the home indicator.
-          // Desktop sees insets of 0 → falls back to the original 1rem.
-          style={{
-            bottom: "max(1rem, env(safe-area-inset-bottom, 1rem))",
-          }}
-          className="fixed left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 px-4 py-2 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl shadow-slate-900/10 dark:shadow-slate-950/40 max-w-[calc(100vw-2rem)]"
+          className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] mt-3 z-30 flex items-center justify-between gap-1 px-3 py-2 rounded-2xl md:fixed md:bottom-[max(1rem,env(safe-area-inset-bottom))] md:left-1/2 md:-translate-x-1/2 md:gap-3 md:px-4 md:rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl shadow-slate-900/10 dark:shadow-slate-950/40 max-w-[calc(100vw-2rem)]"
         >
           <span className="text-sm text-slate-700 dark:text-slate-200">
-            {compareSelection.length} selected
-            <span className="text-slate-400 dark:text-slate-500">
-              {" "}/ {MAX_COMPARE}
-            </span>
+            {compareSelection.length} of {MAX_COMPARE} selected
           </span>
           <button
             type="button"
             onClick={() => setCompareSelection([])}
-            className="text-xs text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+            className="min-h-11 min-w-11 md:min-h-0 md:min-w-0 text-sm md:text-xs text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
           >
             Clear
           </button>
           <Link
             href={`/compare?models=${compareSelection.map(encodeURIComponent).join(",")}`}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+            className="inline-flex min-h-11 md:min-h-0 items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
           >
             <GitCompare size={14} aria-hidden="true" /> Compare
           </Link>
         </div>
       )}
     </div>
+  );
+}
+
+function ModelCard({
+  model, checked, disabled, onToggle,
+}: {
+  model: ModelNode;
+  checked: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+}) {
+  const status = effectiveVerificationStatus(model);
+  return (
+    <li
+      className={`min-w-0 rounded-xl border bg-white px-4 text-sm text-slate-700 [overflow-wrap:anywhere] dark:bg-slate-900 dark:text-slate-200 ${
+        checked ? "border-blue-500 ring-1 ring-blue-500" : "border-slate-200 dark:border-slate-800"
+      }`}
+    >
+      <div className="flex items-start justify-between gap-2 pt-2">
+        <h2 className="min-w-0 flex-1 text-lg font-semibold leading-tight">
+          <Link
+            href={`/?model=${encodeURIComponent(model.id)}`}
+            className="flex min-h-11 items-center rounded text-blue-700 hover:underline dark:text-blue-300"
+          >
+            {model.label}
+          </Link>
+        </h2>
+        {model.hostedUrl && (
+          <a
+            href={model.hostedUrl}
+            aria-label={`Hosted only · ${model.label} website`}
+            target="_blank"
+            rel="noreferrer"
+            className="flex min-h-11 shrink-0 items-center"
+          >
+            <span className="rounded bg-zinc-200 px-2 py-1 text-xs font-medium text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100">
+              Hosted only
+            </span>
+          </a>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-1">
+        <p className="text-slate-600 dark:text-slate-400">
+          <time dateTime={String(model.year)}>{model.year}</time> · {model.category}
+        </p>
+        <VerificationBadge status={status} />
+      </div>
+      <dl className="my-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5">
+        <dt className="text-slate-500 dark:text-slate-400">Training data</dt>
+        <dd>{datasetList(model)}</dd>
+        <dt className="text-slate-500 dark:text-slate-400">Level of theory</dt>
+        <dd>{theorySummary(model)}</dd>
+      </dl>
+      <div className="relative border-t border-slate-100 dark:border-slate-800">
+        <details>
+          <summary
+            aria-label={`Details for ${model.label}`}
+            className="mr-28 min-h-11 cursor-pointer py-3 font-medium"
+          >
+            Details
+          </summary>
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 pb-4">
+            <dt>Authors</dt>
+            <dd>{model.author}</dd>
+            <dt>License</dt>
+            <dd>{model.license ?? "—"}</dd>
+            <dt>Maintenance</dt>
+            <dd>{model.maintenance ? <MaintenanceBadge status={model.maintenance} /> : "—"}</dd>
+            <dt>Status</dt>
+            <dd>{VERIFICATION_TITLES[status]}</dd>
+            <dt>Charges</dt>
+            <dd><BoolCell value={model.supportsCharges} /></dd>
+            <dt>Spins</dt>
+            <dd><BoolCell value={model.supportsSpins} /></dd>
+            <dt>Elements</dt>
+            <dd>{model.elementsCovered ?? "—"}</dd>
+            {model.levelsOfTheory?.length ? (
+              <>
+                <dt>Theory details</dt>
+                <dd>{theoryList(model)}</dd>
+              </>
+            ) : null}
+          </dl>
+        </details>
+        <label className={`absolute right-0 top-0 flex min-h-11 items-center gap-2 font-medium ${disabled ? "opacity-50" : "cursor-pointer"}`}>
+          <input
+            type="checkbox"
+            checked={checked}
+            disabled={disabled}
+            onChange={onToggle}
+            aria-label={`Add ${model.label} to comparison`}
+            className="h-5 w-5 accent-blue-600"
+          />
+          Compare
+        </label>
+      </div>
+    </li>
   );
 }
 

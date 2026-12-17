@@ -11,6 +11,8 @@ import {
   X,
   Zap,
   Filter,
+  List,
+  Network,
   Search,
   Copy,
   Check,
@@ -41,6 +43,7 @@ import {
   type TrainingScope,
   type EdgeConfidence,
 } from "@/data/landscape";
+import { ExplorerFilters, MobileDialog, MobileModelList } from "@/components/MobileExplorer";
 import TrainingFilters from "@/components/TrainingFilters";
 import { datasetList, levelLabel, matchesTraining, trainingOptions, trainingSearch } from "@/data/training";
 
@@ -115,15 +118,8 @@ const prettyTier = (v: string) => v.replace(/_/g, " ");
 // (per the no-silent-claims rule). Driving the state, URL round-trip,
 // matching, and panel from one list keeps adding axes a one-line change.
 //
-// `mode` picks the control the panel renders, and follows the data rather
-// than taste. "bipolar" axes have both values populated (attention: 37 true /
-// 87 false, long-range: 20 / 101), so "no" is a real query and the axis needs
-// three states — yes, no, and unfiltered. "flag" axes only ever carry `true`
-// (foundation variant 6, multiple heads 3, MoE 4, uncertainty 2, denoising 0);
-// their "no" matches nothing at all, so they render as a single switch meaning
-// "only show models flagged with this". A switch must never be read as
-// asserting `false` for the models it hides — most of them are simply
-// unreviewed.
+// "bipolar" has documented yes and no values. "flag" has only positive
+// reports. Neither mode treats a missing value as evidence for "no".
 const BOOL_FILTER_AXES = [
   {
     key: "usesAttention",
@@ -161,11 +157,11 @@ const BOOL_FILTER_AXES = [
   },
   {
     key: "hasMultipleHeads",
-    mode: "flag" as const,
+    mode: "bipolar" as const,
     label: "Multiple heads",
     param: "heads",
     tooltip:
-      "Has multiple prediction heads (e.g. multi-task or multi-fidelity outputs).",
+      "Has separate prediction heads. A task input with a shared output head, as in UMA, counts as No.",
     get: (n: ModelNode) => n.hasMultipleHeads,
   },
   {
@@ -1295,7 +1291,8 @@ export default function MLIPExplorer() {
   const [baseScale, setBaseScale] = useState(0.8);
   const [userScale, setUserScale] = useState(1);
   const [userPan, setUserPan] = useState({ x: 0, y: 0 });
-  const [filterOpen, setFilterOpen] = useState(true);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [mobileMap, setMobileMap] = useState(false);
   const [fontScale, setFontScale] = useState<number>(DEFAULT_FONT_SCALE);
   const [citationCopied, setCitationCopied] = useState(false);
   const [shareLinkCopied, setShareLinkCopied] = useState(false);
@@ -1371,14 +1368,16 @@ export default function MLIPExplorer() {
   }, []);
 
   const deviceType: DeviceType = useMemo(() => {
-    if (viewport.width < 640) return "mobile";
+    if (viewport.width < 768) return "mobile";
     if (viewport.width < 1024) return "tablet";
     return "desktop";
   }, [viewport.width]);
 
+  const mobile = deviceType === "mobile";
+  const browsing = mobile && !mobileMap;
   useEffect(() => {
-    setFilterOpen(deviceType !== "mobile");
-  }, [deviceType]);
+    if (!mobile) setFilterOpen(false);
+  }, [mobile]);
 
   // Load persisted font preference after mount to avoid SSR hydration mismatch.
   useEffect(() => {
@@ -1397,6 +1396,7 @@ export default function MLIPExplorer() {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     const urlLayout = params.get("layout");
+    setMobileMap(params.get("view") === "map" || (!params.has("view") && isLayoutMode(urlLayout)));
     const stored = window.localStorage.getItem(LAYOUT_STORAGE_KEY);
     if (isLayoutMode(urlLayout)) {
       setLayout(urlLayout);
@@ -1535,7 +1535,7 @@ export default function MLIPExplorer() {
   // history with every keystroke.
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (!urlInitialized.current) return;
+    if (!urlInitialized.current || !viewportReady) return;
     const params = new URLSearchParams(window.location.search);
     if (filter && filter !== "All") params.set("category", filter);
     else params.delete("category");
@@ -1544,7 +1544,9 @@ export default function MLIPExplorer() {
     else params.delete("q");
     if (selectedNode) params.set("model", selectedNode.id);
     else params.delete("model");
-    if (layout !== "layered") params.set("layout", layout);
+    if (mobile) params.set("view", mobileMap ? "map" : "list");
+    else params.delete("view");
+    if (layout !== "layered" || (mobile && mobileMap)) params.set("layout", layout);
     else params.delete("layout");
     // Multi-axis tag filters round-trip as comma-separated lists.
     const setOrDelete = (key: string, set: Set<string>) => {
@@ -1561,7 +1563,7 @@ export default function MLIPExplorer() {
     const next = params.toString();
     const url = `${window.location.pathname}${next ? `?${next}` : ""}${window.location.hash}`;
     window.history.replaceState(null, "", url);
-  }, [filter, query, selectedNode, layout, tagFilters]);
+  }, [filter, query, selectedNode, layout, tagFilters, viewportReady, mobile, mobileMap]);
 
   // Escape closes the detail panel.
   useEffect(() => {
@@ -1611,7 +1613,7 @@ export default function MLIPExplorer() {
     positions: Record<string, Vec2>;
   } | null>(null);
   useEffect(() => {
-    if (layout !== "force") return;
+    if (browsing || layout !== "force") return;
     const cached = forceCacheRef.current;
     if (cached && cached.nodes === nodes && cached.edges === edges) {
       setForcePositions(cached.positions);
@@ -1626,7 +1628,7 @@ export default function MLIPExplorer() {
       setForcePositions(positions);
     }, 30);
     return () => window.clearTimeout(handle);
-  }, [layout, nodes, edges]);
+  }, [layout, nodes, edges, browsing]);
 
   // The canvas contents mount client-side only, once the real viewport is
   // known (and, in force layout, once positions exist). Server-rendering them
@@ -1810,9 +1812,13 @@ export default function MLIPExplorer() {
   // auto-pan effect below shifts the view when the sidebar opens. Subtracting
   // the sidebar width up front used to leave the graph crammed into a narrow
   // left band with empty space to its right.
-  const availableWidth = Math.max(viewport.width - 32, 320);
+  const availableWidth = mobile ? viewport.width : Math.max(viewport.width - 32, 320);
   const availableWidthWithSidebar = Math.max(viewport.width - sidebarSpace - 32, 320);
-  const availableHeight = Math.max(viewport.height - HEADER_HEIGHT, 320);
+  // On phones the navigation (56px) and search / view controls (112px)
+  // occupy their own rows above the map.
+  const availableHeight = mobile
+    ? Math.max(1, viewport.height - 56 - 112)
+    : Math.max(viewport.height - HEADER_HEIGHT, 320);
 
   // The vertical timeline is deliberately taller than any screen — it is a
   // scrolling feed, not a diagram to take in at once. Fitting its height would
@@ -1820,7 +1826,9 @@ export default function MLIPExplorer() {
   const fitsWidthOnly = layout === "timeline" && timelineLayout.orientation === "vertical";
 
   useEffect(() => {
-    const widthScale = availableWidth / (graphWidth + CANVAS_PADDING * 2);
+    // The vertical timeline already has a 16px left inset. On a phone,
+    // reserve the matching right inset instead of two desktop gutters.
+    const widthScale = availableWidth / (graphWidth + (fitsWidthOnly ? TIMELINE_VERTICAL_LEFT : CANVAS_PADDING * 2));
     const heightScale = availableHeight / (graphHeight + CANVAS_PADDING * 2);
     const fitScale = fitsWidthOnly ? widthScale : Math.min(widthScale, heightScale);
     const nextBase = Math.max(MIN_BASE_SCALE, Math.min(MAX_BASE_SCALE, fitScale));
@@ -1839,12 +1847,14 @@ export default function MLIPExplorer() {
     const graphPixelWidth = paddedWidth * baseScale;
     const graphPixelHeight = paddedHeight * baseScale;
 
-    const centerX = (availableWidth - graphPixelWidth) / 2 - bounds.minX * baseScale + CANVAS_PADDING * baseScale;
+    const centerX = fitsWidthOnly
+      ? (availableWidth - (graphWidth + TIMELINE_VERTICAL_LEFT) * baseScale) / 2
+      : (availableWidth - graphPixelWidth) / 2 - bounds.minX * baseScale + CANVAS_PADDING * baseScale;
     // Vertical timeline: pin to the top so the page opens on the newest
     // models. Centring a graph taller than the viewport would drop the reader
     // somewhere in the middle of the catalogue's history.
     const centerY = fitsWidthOnly
-      ? -bounds.minY * baseScale + CANVAS_PADDING * baseScale
+      ? -bounds.minY * baseScale
       : (availableHeight - graphPixelHeight) / 2 - bounds.minY * baseScale + CANVAS_PADDING * baseScale;
 
     return { x: centerX, y: centerY };
@@ -2144,7 +2154,7 @@ export default function MLIPExplorer() {
         window.clearTimeout(wheelIdleTimerRef.current);
       }
     };
-  }, []);
+  }, [browsing]);
 
   // Filter + layering. Nodes that don't match the current category filter or
   // the free-text search query are dimmed rather than removed so the overall
@@ -2203,6 +2213,11 @@ export default function MLIPExplorer() {
 
     return { groups: fittedGroups, items };
   }, [fittedGroups, positionedModels, filter, query, tagFilters]);
+
+  const matches = useMemo(() => mobile
+    ? processedNodes.items.filter((node) => !node.dimmed).sort((a, b) =>
+        b.year - a.year || (timelineMonth(b) ?? 0) - (timelineMonth(a) ?? 0) || a.label.localeCompare(b.label))
+    : [], [mobile, processedNodes]);
 
   // Orthogonal edge router. Returns an SVG path string that:
   // - exits the source card from the side nearest the target
@@ -2420,6 +2435,7 @@ export default function MLIPExplorer() {
   // isolates its incident links even if the global overlay is off.
   const visibleEdgeIdx = useMemo(() => {
     const visible = new Set<number>();
+    if (browsing) return visible;
     edges.forEach((edge, idx) => {
       const isSelectedEdge =
         selectedEdge?.from === edge.from && selectedEdge?.to === edge.to;
@@ -2436,7 +2452,7 @@ export default function MLIPExplorer() {
       if (showConnections) visible.add(idx);
     });
     return visible;
-  }, [edges, selectedEdge, selectedNode, showConnections]);
+  }, [edges, selectedEdge, selectedNode, showConnections, browsing]);
 
   // Resolve an edge's SVG path and label anchor for the active layout. Shared
   // by the renderer and the label de-overlap pass below so both agree on
@@ -3095,7 +3111,7 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
           <button
             onClick={closeDetails}
             aria-label="Close connection details"
-            className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 transition w-8 h-8 flex items-center justify-center rounded-full hover:bg-slate-200 dark:hover:bg-slate-800"
+            className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 transition w-8 h-8 hidden md:flex items-center justify-center rounded-full hover:bg-slate-200 dark:hover:bg-slate-800"
           >
             <X size={20} />
           </button>
@@ -3220,6 +3236,8 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
   const renderDetailContent = (compact = false) => {
     if (!selectedNode) return null;
 
+    const related = mobile ? edges.filter((edge) =>
+      edge.from === selectedNode.id || edge.to === selectedNode.id) : [];
     const titleClass = compact
       ? "text-[1.25em] md:text-[1.5em] font-bold text-slate-900 dark:text-slate-100 leading-snug"
       : "text-[1.5em] md:text-[1.875em] font-bold text-slate-900 dark:text-slate-100 leading-tight";
@@ -3255,7 +3273,7 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
           <button
             onClick={() => setSelectedNode(null)}
             aria-label="Close details panel"
-            className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 transition w-8 h-8 flex items-center justify-center rounded-full hover:bg-slate-200 dark:hover:bg-slate-800"
+            className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 transition w-8 h-8 hidden md:flex items-center justify-center rounded-full hover:bg-slate-200 dark:hover:bg-slate-800"
           >
             <X size={20} />
           </button>
@@ -3277,6 +3295,18 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
         <div className={`${bodyText} text-slate-600 dark:text-slate-300 leading-relaxed bg-slate-50 dark:bg-slate-800/60 p-4 rounded-lg border border-slate-100 dark:border-slate-700`}>
           {selectedNode.desc}
         </div>
+
+        {related.length > 0 && (
+          <details className="rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-sm">
+            <summary className="cursor-pointer py-3.5 font-semibold">Connections ({related.length})</summary>
+            {related.map((edge) => (
+              <button key={`${edge.from}-${edge.to}`} type="button" onClick={() => handleEdgeClick(edge)}
+                className="block w-full border-t border-slate-200 dark:border-slate-700 py-3 text-left text-blue-700 dark:text-blue-300">
+                {formatEdgeTooltip(edge)}
+              </button>
+            ))}
+          </details>
+        )}
 
         <div className="space-y-3 text-sm text-slate-700 dark:text-slate-200">
           <div>
@@ -3499,15 +3529,98 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
     );
   };
 
+  const tagCount = Object.values(tagFilters).reduce((sum, values) => sum + values.size, 0);
+  const filterCount = tagCount + Number(filter !== "All");
+  const clearTags = () => setTagFilters({
+    equivariance: new Set(),
+    architecture: new Set(),
+    trainedDatasets: new Set(),
+    theories: new Set(),
+    usesAttention: new Set(),
+    longRange: new Set(),
+    hasFoundationVariant: new Set(),
+    hasDenoisingPretraining: new Set(),
+    hasMultipleHeads: new Set(),
+    hasMultipleExperts: new Set(),
+    hasUncertaintyEstimates: new Set(),
+  });
+  const clearFilters = () => {
+    clearTags();
+    setFilter("All");
+  };
+  const clearAll = () => {
+    clearFilters();
+    setQuery("");
+  };
+  const trainingFilters = (
+    <TrainingFilters
+      options={TRAINING}
+      trainedDatasets={tagFilters.trainedDatasets}
+      theories={tagFilters.theories}
+      onToggle={(axis, id) =>
+        setTagFilters((prev) => {
+          const next = new Set(prev[axis]);
+          if (next.has(id)) next.delete(id);
+          else next.add(id);
+          return { ...prev, [axis]: next };
+        })
+      }
+    />
+  );
+
   return (
     <div
       className="w-full h-full flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans overflow-hidden"
     >
-      <div className="flex-1 relative flex overflow-hidden">
-        <p id="mliphub-node-help" className="sr-only">
+      {mobile && (
+        <div className="shrink-0 border-b border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex gap-2">
+            <label className="relative min-w-0 flex-1">
+              <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden />
+              <input type="search" aria-label="Search models, datasets or theory" placeholder="Search models…"
+                value={query} onChange={(event) => setQuery(event.target.value)}
+                className="h-11 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-2 text-base dark:border-slate-700 dark:bg-slate-800" />
+            </label>
+            <button type="button" onClick={() => setFilterOpen(true)} aria-haspopup="dialog"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white">
+              <Filter size={15} aria-hidden /> Filters{filterCount > 0 && ` (${filterCount})`}
+            </button>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-1 text-sm">
+            <div role="group" aria-label="Explore view" className="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800">
+              {[{ label: "List", Icon: List, map: false }, { label: "Map", Icon: Network, map: true }].map(({ label, Icon, map }) => (
+                <button key={label} type="button" aria-pressed={mobileMap === map} onClick={() => setMobileMap(map)}
+                  className={`flex min-h-11 items-center gap-1.5 rounded-lg border px-3 font-medium ${mobileMap === map
+                    ? "bg-white border-slate-200 text-blue-700 shadow-sm dark:bg-slate-700 dark:border-slate-600 dark:text-blue-200"
+                    : "border-transparent text-slate-600 dark:text-slate-300"}`}>
+                  <Icon size={16} aria-hidden /> {label}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <span role="status" className="text-slate-500 dark:text-slate-400">{matches.length} {matches.length === 1 ? "model" : "models"}</span>
+              {(query || filterCount > 0) && (
+                <button type="button" onClick={clearAll} className="min-h-11 font-semibold text-blue-700 dark:text-blue-300">Clear</button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+      <div className="min-h-0 flex-1 relative flex flex-col overflow-hidden">
+        <p id="mliphub-node-help" hidden={browsing} className="sr-only">
           Use Tab to enter the model graph, arrow keys to move between models, Enter or Space to open details, and Escape to close them.
         </p>
-        {/* MAIN CANVAS */}
+        {browsing ? (
+          <MobileModelList
+            models={matches}
+            appearance={(model) => {
+              const bucket = colorBucketOf(model);
+              return { swatch: BUCKET_SWATCH[bucket], label: BUCKET_LABEL[bucket] };
+            }}
+            onSelect={handleNodeClick}
+            onReset={clearAll}
+          />
+        ) : (
         <div
           className="flex-1 relative bg-slate-100 dark:bg-slate-900 cursor-grab active:cursor-grabbing touch-none"
           ref={canvasRef}
@@ -3802,44 +3915,11 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
           )}
         </div>
 
-        {/* FILTER + ZOOM CONTROL */}
-        <div
-          className={`z-20 ${
-            deviceType === "mobile"
-              ? "absolute left-0 right-0 top-2 flex justify-center"
-              : "absolute top-4 left-4"
-          }`}
-        >
-          <div
-            className={`${
-              deviceType === "mobile"
-                ? "w-[92vw]"
-                : "w-64 sm:w-72 lg:w-80"
-            }`}
-          >
-            {deviceType === "mobile" && (
-              <button
-                onClick={() => setFilterOpen((open) => !open)}
-                className="w-full mb-2 flex items-center justify-between rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-[0.875em] font-semibold text-slate-700 dark:text-slate-200 shadow-sm"
-              >
-                <span className="flex items-center gap-2">
-                  <Filter size={14} /> Filters
-                </span>
-                <span className="text-[0.75em] text-slate-500 dark:text-slate-400">{filterOpen ? "Hide" : "Show"}</span>
-              </button>
-            )}
+        )}
 
-            {(filterOpen || deviceType !== "mobile") && (
-              <div
-                // Cap the panel height to the visible canvas (header is
-                // ~112 px and we want a small breathing margin top + bottom)
-                // and scroll its contents when sections like Layout, Color
-                // palette, and the zoom + font controls would otherwise run
-                // off the bottom of short laptop viewports. The dvh fallback
-                // keeps the panel inside the visible region on mobile when
-                // the URL bar shows / hides.
-                className="bg-white/90 dark:bg-slate-900/85 backdrop-blur p-3 rounded-xl shadow-xl dark:shadow-slate-950/50 border border-slate-200 dark:border-slate-800 max-h-[calc(100vh-8rem)] supports-[height:100dvh]:max-h-[calc(100dvh-8rem)] overflow-y-auto overscroll-contain"
-              >
+        {(!mobile || filterOpen) && (
+          <ExplorerFilters mobile={mobile} count={matches.length} onClear={clearFilters} onClose={() => setFilterOpen(false)}>
+              {mobile ? trainingFilters : (
                 <label className="block mb-3">
                   <span className="sr-only">Search models</span>
                   <span className="relative block">
@@ -3913,9 +3993,12 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                     )}
                   </span>
                 </label>
+              )}
+              {!browsing && (
+                <>
                 <div className="border-t border-slate-100 dark:border-slate-800 mt-3 pt-3">
                   <div
-                    className="text-[0.6875em] md:text-[0.625em] font-bold mb-2 text-slate-400 dark:text-slate-500 uppercase tracking-widest"
+                    className="text-xs md:text-[0.625em] font-bold mb-2 text-slate-500 dark:text-slate-400 uppercase tracking-widest"
                     id="mliphub-layout-label"
                   >
                     Layout
@@ -3931,7 +4014,7 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                       aria-checked={layout === "layered"}
                       onClick={() => updateLayout("layered")}
                       title="Curated, hand-tuned arrangement (default — the version cited in the paper)."
-                      className={`px-2 py-1.5 rounded-lg text-[0.75em] md:text-[0.6875em] font-semibold border transition ${
+                      className={`px-2 py-1.5 rounded-lg min-h-11 md:min-h-0 text-sm md:text-[0.6875em] font-semibold border transition ${
                         layout === "layered"
                           ? "bg-slate-100 text-slate-900 border-slate-300 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-600"
                           : "border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800/60"
@@ -3945,7 +4028,7 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                       aria-checked={layout === "force"}
                       onClick={() => updateLayout("force")}
                       title="Experimental: deterministic force-directed simulation. The curated layered view remains the default."
-                      className={`relative px-2 py-1.5 rounded-lg text-[0.75em] md:text-[0.6875em] font-semibold border transition ${
+                      className={`relative px-2 py-1.5 rounded-lg min-h-11 md:min-h-0 text-sm md:text-[0.6875em] font-semibold border transition ${
                         layout === "force"
                           ? "bg-slate-100 text-slate-900 border-slate-300 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-600"
                           : "border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800/60"
@@ -3965,7 +4048,7 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                       aria-checked={layout === "timeline"}
                       onClick={() => updateLayout("timeline")}
                       title="Tree of Life view: cards arranged left-to-right by release year with month ticks."
-                      className={`relative px-2 py-1.5 rounded-lg text-[0.75em] md:text-[0.6875em] font-semibold border transition ${
+                      className={`relative px-2 py-1.5 rounded-lg min-h-11 md:min-h-0 text-sm md:text-[0.6875em] font-semibold border transition ${
                         layout === "timeline"
                           ? "bg-slate-100 text-slate-900 border-slate-300 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-600"
                           : "border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800/60"
@@ -4026,7 +4109,7 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                   )}
                 </div>
                 <div className="border-t border-slate-100 dark:border-slate-800 mt-3 pt-3">
-                  <div className="text-[0.6875em] md:text-[0.625em] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-1.5">
+                  <div className="text-xs md:text-[0.625em] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5">
                     View
                   </div>
                   {[
@@ -4059,9 +4142,9 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                       aria-label={row.label}
                       title={row.hint}
                       onClick={() => row.set(!row.on)}
-                      className="flex w-full items-center justify-between gap-2 py-1.5 text-left"
+                      className="flex min-h-11 md:min-h-0 w-full items-center justify-between gap-2 py-1.5 text-left"
                     >
-                      <span className="text-[0.6875em] font-medium text-slate-600 dark:text-slate-300 truncate">
+                      <span className="text-sm md:text-[0.6875em] font-medium text-slate-600 dark:text-slate-300 truncate">
                         {row.label}
                       </span>
                       <span
@@ -4082,42 +4165,23 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                       </span>
                     </button>
                   ))}
-                  <p className="text-[0.625em] mt-1 text-slate-400 dark:text-slate-500 leading-snug">
+                  <p className="text-xs md:text-[0.625em] mt-1 text-slate-500 dark:text-slate-400 leading-snug">
                     Connections are on by default in the timeline. Select a model
                     to see its documented connections, or a link to read its source.
                   </p>
                 </div>
 
+                </>
+              )}
                 <div className="border-t border-slate-100 dark:border-slate-800 mt-3 pt-3">
                   <div className="flex items-center justify-between mb-2">
-                    <div className="text-[0.6875em] md:text-[0.625em] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest">
+                    <div className="text-xs md:text-[0.625em] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">
                       Filter tags
                     </div>
-                    {(tagFilters.equivariance.size +
-                      tagFilters.architecture.size +
-                      tagFilters.trainedDatasets.size +
-                      tagFilters.theories.size +
-                      BOOL_FILTER_AXES.reduce(
-                        (acc, a) => acc + tagFilters[a.key].size,
-                        0,
-                      )) > 0 && (
+                    {!mobile && tagCount > 0 && (
                       <button
                         type="button"
-                        onClick={() =>
-                          setTagFilters({
-                            equivariance: new Set(),
-                            architecture: new Set(),
-                            trainedDatasets: new Set(),
-                            theories: new Set(),
-                            usesAttention: new Set(),
-                            longRange: new Set(),
-                            hasFoundationVariant: new Set(),
-                            hasDenoisingPretraining: new Set(),
-                            hasMultipleHeads: new Set(),
-                            hasMultipleExperts: new Set(),
-                            hasUncertaintyEstimates: new Set(),
-                          })
-                        }
+                        onClick={clearTags}
                         className="text-[0.6875em] text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 underline"
                       >
                         Clear
@@ -4188,9 +4252,9 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                             })`}
                             title={tooltip}
                             onClick={() => toggle("yes")}
-                            className="flex w-full items-center justify-between gap-2 py-1.5 text-left"
+                            className="flex min-h-11 md:min-h-0 w-full items-center justify-between gap-2 py-1.5 text-left"
                           >
-                            <span className="inline-flex items-center gap-1 text-[0.6875em] font-medium text-slate-600 dark:text-slate-300">
+                            <span className="inline-flex items-center gap-1 text-sm md:text-[0.6875em] font-medium text-slate-600 dark:text-slate-300">
                               {label}
                               <HelpCircle
                                 size={10}
@@ -4223,7 +4287,7 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                           className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-[3px]"
                         >
                           <span
-                            className="inline-flex items-center gap-1 text-[0.6875em] font-medium text-slate-600 dark:text-slate-300 cursor-help shrink-0"
+                            className="inline-flex items-center gap-1 text-sm md:text-[0.6875em] font-medium text-slate-600 dark:text-slate-300 cursor-help shrink-0"
                             title={tooltip}
                           >
                             <span>{label}</span>
@@ -4242,8 +4306,9 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                                   key={value}
                                   type="button"
                                   aria-pressed={active}
+                                  aria-label={`${label} ${value} (${count})`}
                                   onClick={() => toggle(value)}
-                                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[0.625em] font-semibold border transition capitalize ${
+                                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-md min-h-11 md:min-h-0 text-sm md:text-[0.625em] font-semibold border transition capitalize ${
                                     active
                                       ? "bg-blue-600 text-white border-blue-600 dark:bg-blue-500 dark:border-blue-500"
                                       : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
@@ -4264,30 +4329,16 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                         </div>
                       );
                     })}
-                  <p className="text-[0.625em] mt-1 text-slate-400 dark:text-slate-500 leading-snug">
-                    Hover a tag name for its meaning. &ldquo;Yes&rdquo;/&ldquo;no&rdquo;
-                    match only verified values; models whose value is unknown or
-                    unreviewed are dimmed (never assumed &ldquo;no&rdquo;) while an
-                    axis is active.
+                  <p className="text-xs md:text-[0.625em] mt-1 text-slate-500 dark:text-slate-400 leading-snug">
+                    Yes and No match only documented values. Models with unknown values
+                    are excluded from the results while a filter is active.
                   </p>
 
-                  <TrainingFilters
-                    options={TRAINING}
-                    trainedDatasets={tagFilters.trainedDatasets}
-                    theories={tagFilters.theories}
-                    onToggle={(axis, id) =>
-                      setTagFilters((prev) => {
-                        const next = new Set(prev[axis]);
-                        if (next.has(id)) next.delete(id);
-                        else next.add(id);
-                        return { ...prev, [axis]: next };
-                      })
-                    }
-                  />
+                  {!mobile && trainingFilters}
                 </div>
 
                 <div className="border-t border-slate-100 dark:border-slate-800 mt-3 pt-3">
-                  <div className="text-[0.6875em] md:text-[0.625em] font-bold mb-2 text-slate-400 dark:text-slate-500 uppercase tracking-widest">
+                  <div className="text-xs md:text-[0.625em] font-bold mb-2 text-slate-500 dark:text-slate-400 uppercase tracking-widest">
                     Colour key
                   </div>
                   <ul className="flex flex-col gap-1">
@@ -4334,8 +4385,9 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                   </button>
                 </div>
 
+                {!browsing && (
                 <div className="border-t border-slate-100 dark:border-slate-800 mt-3 pt-3">
-                  <div className="text-[0.6875em] md:text-[0.625em] font-bold mb-2 text-slate-400 dark:text-slate-500 uppercase tracking-widest">
+                  <div className="text-xs md:text-[0.625em] font-bold mb-2 text-slate-500 dark:text-slate-400 uppercase tracking-widest">
                     Zoom &amp; text size
                   </div>
                   <div className="flex gap-2 mb-2">
@@ -4401,16 +4453,15 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                     </button>
                   </div>
                 </div>
-              </div>
-            )}
-          </div>
-        </div>
+                )}
+          </ExplorerFilters>
+        )}
 
         {/* DETAILS SIDEBAR */}
         <div
           className={`hidden md:flex absolute right-0 top-0 h-full md:w-80 lg:w-96 bg-white/95 dark:bg-slate-900/90 backdrop-blur-sm shadow-2xl dark:shadow-slate-950/70 border-l border-slate-200 dark:border-slate-800 z-30 transition-transform duration-300 ease-in-out flex-col ${selectedNode || selectedEdge ? "translate-x-0" : "translate-x-full"}`}
         >
-          {(selectedNode || selectedEdge) && (
+          {!mobile && (selectedNode || selectedEdge) && (
             <div
               className="p-6 flex-1 flex flex-col gap-4 overflow-y-auto"
             >
@@ -4419,47 +4470,17 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
           )}
         </div>
 
-        <div
-          className={`md:hidden fixed inset-0 z-30 transform transition-transform duration-300 ease-in-out ${
-            selectedNode || selectedEdge ? "translate-y-0" : "translate-y-full pointer-events-none"
-          }`}
-        >
-          <div
-            className="absolute inset-0 bg-white dark:bg-slate-900 shadow-2xl dark:shadow-slate-950/70 overflow-y-auto overscroll-contain"
-            // Pad the bottom of the scroll area to the safe-area inset so
-            // long detail content (links, citation buttons) doesn't collide
-            // with the home indicator on iPhone X+. Insets are 0 on
-            // desktop, so this is a no-op on PCs.
-            style={{
-              paddingBottom: "env(safe-area-inset-bottom, 0)",
-            }}
+        {mobile && (selectedNode || selectedEdge) && (
+          <MobileDialog
+            key={selectedNode?.id ?? `${selectedEdge?.from}-${selectedEdge?.to}`}
+            title={selectedEdge ? "Connection" : "Model details"}
+            onClose={closeDetails}
           >
-            <div
-              className="sticky top-0 z-10 flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur"
-              style={{
-                paddingTop: "max(0.75rem, env(safe-area-inset-top, 0))",
-              }}
-            >
-              <div className="text-[0.9375rem] font-semibold text-slate-700 dark:text-slate-200">
-                {selectedEdge ? "Connection" : "Details"}
-              </div>
-              <button
-                onClick={closeDetails}
-                className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center hover:bg-slate-200 dark:hover:bg-slate-700"
-                aria-label="Close details"
-              >
-                <X size={20} />
-              </button>
-            </div>
-            {(selectedNode || selectedEdge) && (
-              <div className="p-4 space-y-4">
-                {selectedEdge ? renderEdgeDetailContent() : renderDetailContent()}
-              </div>
-            )}
-          </div>
-        </div>
+            {selectedEdge ? renderEdgeDetailContent() : renderDetailContent()}
+          </MobileDialog>
+        )}
       </div>
-      <OnboardingTour />
+      {viewportReady && !mobile && <OnboardingTour />}
     </div>
   );
 }

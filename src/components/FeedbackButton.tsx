@@ -6,20 +6,7 @@ import { Github, Mail, MessageSquare, X } from "lucide-react";
 const SUPPORT_EMAIL = "support@mliphub.com";
 const GITHUB_REPO = "https://github.com/lulelaboratory/mlip-landscape";
 
-export default function FeedbackButton() {
-  const [open, setOpen] = useState(false);
-  const dialogRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    window.addEventListener("keydown", handler);
-    dialogRef.current?.focus();
-    return () => window.removeEventListener("keydown", handler);
-  }, [open]);
-
+function feedbackUrls() {
   const pageUrl =
     typeof window !== "undefined" ? window.location.href : "https://www.mliphub.com";
 
@@ -34,6 +21,43 @@ export default function FeedbackButton() {
     "MLIP Hub feedback",
   )}&body=${encodeURIComponent(`Page: ${pageUrl}\n\nFeedback:\n`)}`;
 
+  return { mailtoUrl, issueUrl };
+}
+
+export function MobileFeedbackLinks({ onSelect }: { onSelect: () => void }) {
+  const { mailtoUrl, issueUrl } = feedbackUrls();
+  const linkClass = "flex min-h-11 items-center gap-2 rounded-lg px-3 hover:bg-slate-100 dark:hover:bg-slate-800";
+
+  return (
+    <div className="mt-1 border-t border-slate-200 pt-1 dark:border-slate-700">
+      <a href={mailtoUrl} onClick={onSelect} className={linkClass}>
+        <Mail size={16} aria-hidden="true" />
+        {SUPPORT_EMAIL}
+      </a>
+      <a href={issueUrl} target="_blank" rel="noreferrer" onClick={onSelect} className={linkClass}>
+        <Github size={16} aria-hidden="true" />
+        Give feedback on GitHub
+      </a>
+    </div>
+  );
+}
+
+export default function FeedbackButton() {
+  const [open, setOpen] = useState(false);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", handler);
+    dialogRef.current?.focus();
+    return () => window.removeEventListener("keydown", handler);
+  }, [open]);
+
+  const { mailtoUrl, issueUrl } = feedbackUrls();
+
   return (
     <>
       <button
@@ -47,7 +71,7 @@ export default function FeedbackButton() {
           bottom: "max(1rem, env(safe-area-inset-bottom, 1rem))",
           left: "max(1rem, env(safe-area-inset-left, 1rem))",
         }}
-        className="fixed z-30 inline-flex items-center gap-1.5 px-3 py-2 rounded-full border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 backdrop-blur text-slate-700 dark:text-slate-200 shadow-lg shadow-slate-900/10 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+        className="fixed z-30 hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-full border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 backdrop-blur text-slate-700 dark:text-slate-200 shadow-lg shadow-slate-900/10 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
       >
         <MessageSquare size={16} aria-hidden="true" />
         <span className="hidden sm:inline">Feedback</span>
