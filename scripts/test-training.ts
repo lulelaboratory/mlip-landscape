@@ -12,6 +12,13 @@ const model = (id: string) => {
 const matches = (id: string, datasets: string[], theories: string[]) =>
   matchesTraining(model(id), new Set(datasets), new Set(theories));
 
+// UMA routes tasks through experts with one shared prediction head.
+assert.equal(model("uma").hasMultipleHeads, false);
+assert.equal(model("uma").hasMultipleExperts, true);
+assert.ok(matches("uma", ["omol25"], ["ωB97M-V"]));
+assert.ok(matches("uma", ["omat24"], ["PBE"]));
+assert.ok(!matches("uma", ["omol25"], ["PBE"]));
+
 // Family-level matches must be attributable to the same training record.
 assert.ok(matches("hyff", ["omol25"], ["ωB97M-V"]));
 assert.ok(matches("hyff", ["omat24"], ["PBE"]));
