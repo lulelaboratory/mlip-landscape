@@ -68,12 +68,12 @@ MLIP architectures and foundation models and organises them by their
 conceptual lineage (descriptor → invariant GNN → equivariant GNN → equivariant
 transformer / foundation model). For each model we record:
 
-- canonical code repository and paper/preprint URL
+- canonical implementation or hosted release, with paper/preprint links where available
 - year and originating lab/author
 - license, maintenance status, last-reviewed date
-- training data, framework integrations, predicted properties
+- training datasets and levels of theory by checkpoint, framework integrations, predicted properties
 - capability flags (`supportsCharges`, `supportsSpins`, `elementsCovered`)
-- a curated lineage edge to one or more antecedent or peer models
+- source-linked connections where a direct relationship is documented
 
 The dataset is **community-maintained metadata**: the curators do not endorse
 particular models, run benchmarks, or claim completeness. Capability fields
@@ -85,7 +85,7 @@ where the answer is genuinely unknown carry `null` (or `"—"` for
 The app visualises the catalogue as an explorable graph with:
 
 - **Zones** for the four model families (Equivariant, Invariant, Transformer,
-  Descriptor)
+  Descriptor) and a separate zone for undisclosed architectures
 - **Nodes** for specific models (NequIP, Allegro, MACE, Orb-v3, CHGNet, …)
 - **Edges** capturing the conceptual / architectural lineage between them,
   with hover tooltips describing the relationship and a label on/off toggle
@@ -103,6 +103,10 @@ The app visualises the catalogue as an explorable graph with:
   shortcut
 - A **table view** (`/models`) and a **compare view** (`/compare`) with
   side-by-side capability comparison and CSV export
+- **Training filters** for datasets and levels of theory. Choosing both matches
+  a single training record, including within multi-head models. Coverage is
+  partial. The model panel links each documented level to its source.
+- **Hosted only** labels on grey cards identify provider-hosted releases.
 - **Search** across model names, authors, tags, frameworks, licenses, and
   coverage facets, with autosuggestion
 - **Light / dark theme** with a high-contrast media-query fallback and a

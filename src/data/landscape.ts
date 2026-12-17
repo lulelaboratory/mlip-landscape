@@ -1,6 +1,6 @@
 // src/data/mlip.ts
 
-export type Category = "Equivariant" | "Invariant" | "Transformer" | "Descriptor";
+export type Category = "Equivariant" | "Invariant" | "Transformer" | "Descriptor" | "Undisclosed";
 export type NodeType = "node" | "group";
 
 export type MaintenanceStatus =
@@ -170,7 +170,21 @@ export const SPEED_TIER_VALUES: readonly SpeedTier[] = [
   "unknown",
 ] as const;
 
+// One documented training target. A family may have multiple heads or
+// checkpoints. An empty datasets list means no registry link is established.
+export interface TrainingLevel {
+  theory: string;
+  variant?: string;
+  details?: string;
+  datasets: string[];
+  source: string;
+}
+
 export interface ModelMeta {
+  levelsOfTheory?: TrainingLevel[];
+  // Official access or release page for a hosted-only model. Never infer
+  // availability from an absent repository or a software license.
+  hostedUrl?: string;
   coverage?: string[];
   useCases?: string[];
   properties?: PropertyTag[];
@@ -386,20 +400,14 @@ export const MODEL_META_FIELDS: readonly (keyof ModelMeta)[] = [
   "hasMultipleExperts",
   "hasUncertaintyEstimates",
   "trainedDatasets",
+  "levelsOfTheory",
+  "hostedUrl",
 ] as const;
 
 export type AnyNode = GroupNode | ModelNode;
 
-// Trust tier of a lineage edge (Phase 5 graph cleanup).
-// - "verified": the relationship was checked against a cited source
-//   (edgeSource required; validator-enforced).
-// - "probable": asserted by curators (the historical solid edges) but not yet
-//   source-verified.
-// - "speculative": weak / indirect link (the historical dashed edges).
-// - "unknown": not yet reviewed at all.
-// Only verified edges are drawn in the default "show connections" view;
-// probable/speculative require the explicit "include unverified" toggle and
-// are visually marked.
+// Historical confidence values remain readable. Only explicit, sourced
+// "verified" connections are eligible for the current catalogue.
 export type EdgeConfidence = "verified" | "probable" | "speculative" | "unknown";
 
 export const EDGE_CONFIDENCE_VALUES: readonly EdgeConfidence[] = [
@@ -436,7 +444,15 @@ export function effectiveEdgeConfidence(edge: Edge): EdgeConfidence {
 
 export const INITIAL_NODES: AnyNode[] = [
   // --- ZONES (Background Groups) ---
-  // 2 big bands so lanes stay visually clean
+  {
+    id: "zone_undisclosed",
+    type: "group",
+    label: "Architecture undisclosed",
+    x: 50,
+    y: 1030,
+    width: 1200,
+    height: 230,
+  },
   {
     id: "zone_eq",
     type: "group",
@@ -577,6 +593,14 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "unknown",
     evidenceNotes: "arXiv abstract (2306.12059) and the official atomicarchitects/equiformer_v2 repo confirm EquiformerV2 (Liao, Wood, Das, Smidt; ICLR 2024) is an equivariant transformer replacing SO(3) with eSCN convolutions to scale to higher-degree tensors, improving OC20 SOTA (up to ~9% on forces). It is a catalysis-oriented architecture with OC20 checkpoints, not a broad foundation model; 'data-efficiency' is not the paper's central claim (speed-accuracy scaling is). numElements not confirmed by a source this session. Abstract/README-level.",
     isFoundationModel: false,
+    trainedDatasets: ["oc20", "oc22", "omat24", "mptrj", "salex"],
+    levelsOfTheory: [
+      { theory: "RPBE", variant: "OC20", source: "https://arxiv.org/abs/2206.08917", datasets: ["oc20"] },
+      { theory: "PBE", variant: "OC22 with DeNS", source: "https://arxiv.org/abs/2206.08917", datasets: ["oc22"] },
+      { theory: "PBE+U", variant: "OC22 with DeNS", details: "Selected transition-metal oxides", source: "https://arxiv.org/abs/2206.08917", datasets: ["oc22"] },
+      { theory: "PBE", variant: "OMat, MP and OAM checkpoints", source: "https://huggingface.co/facebook/OMAT24", datasets: ["omat24", "mptrj", "salex"] },
+      { theory: "PBE+U", variant: "OMat, MP and OAM checkpoints", details: "Selected oxides and fluorides", source: "https://huggingface.co/facebook/OMAT24", datasets: ["omat24", "mptrj"] },
+    ],
   },
   {
     id: "mace",
@@ -668,6 +692,11 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes: "arXiv (2508.17936) / npj Computational Materials (s41524-026-01979-1) and gracemaker docs confirm GRACE (Lysogorskiy, Bochkarev, Drautz; ICAMS, Ruhr-University Bochum) is a graph extension of ACE with orthonormal many-body basis functions, used for foundation-scale MLIPs. A source explicitly states OMat24 covers the same 89 elements as Alexandria and MPtrj. Abstract/docs-level.",
     isFoundationModel: true,
     foundationModelEvidence: "Foundational MLIP family (paper title: 'Graph atomic cluster expansion for foundational machine learning interatomic potentials'); GRACE-2L-OAM foundation models trained on OMat24 + subsampled Alexandria + MPtrj, which each cover 89 elements, and are ranked on Matbench Discovery.",
+    trainedDatasets: ["omat24", "salex", "mptrj"],
+    levelsOfTheory: [
+      { theory: "PBE", variant: "OAM", source: "https://arxiv.org/abs/2508.17936", datasets: ["omat24", "mptrj", "salex"] },
+      { theory: "PBE+U", variant: "OAM", details: "Selected oxides and fluorides", source: "https://arxiv.org/abs/2508.17936", datasets: ["omat24", "mptrj"] },
+    ],
   },
   {
     id: "orb",
@@ -678,8 +707,7 @@ export const INITIAL_NODES: AnyNode[] = [
     author: "Orbital Materials",
     x: 950,
     y: 150,
-    desc:
-      "Non-equivariant, non-conservative graph neural network potential systematically trading off roto-equivariance, conservatism, and graph sparsity for >10x latency and >8x memory reduction at near-SOTA accuracy on large periodic systems.",
+    desc: "Orb-v3 offers conservative and direct-force graph networks for periodic materials, with separate OMat24 and MPtrj plus Alexandria (MPA) training runs.",
     githubUrl: "https://github.com/orbital-materials/orb-models",
     paperUrl: "https://arxiv.org/abs/2504.06231",
     coverage: ["general materials", "periodic crystals"],
@@ -689,7 +717,7 @@ export const INITIAL_NODES: AnyNode[] = [
     license: "Apache-2.0",
     maintenance: "active",
     lastReviewed: "2026-05-05",
-    trainingData: ["MPTrj", "Alexandria"],
+    trainingData: ["OMat24 AIMD", "MPtrj + Alexandria (MPA)"],
     tags: ["transformer", "throughput", "torch.compile"],
     supportsCharges: false,
     supportsSpins: false,
@@ -699,9 +727,9 @@ export const INITIAL_NODES: AnyNode[] = [
     usesAttention: true,
     longRange: false,
     numElements: 89,
-    verificationStatus: "verified",
+    verificationStatus: "partially_verified",
     verifiedSources: ["https://arxiv.org/abs/2504.06231", "https://github.com/orbital-materials/orb-models", "https://matbench-discovery.materialsproject.org/models/orb-v3"],
-    lastVerifiedDate: "2026-07-07",
+    lastVerifiedDate: "2026-12-17",
     verifiedBy: "llm_assisted",
     entityType: "trained_model",
     architectureFamily: "Orb / graph network (non-equivariant)",
@@ -709,6 +737,13 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes: "arXiv abstract (2504.06231) 'Orb-v3: atomistic simulation at scale' (Orbital Materials) confirms Orb-v3 is a non-equivariant, optionally non-conservative universal GNN potential trading roto-equivariance/conservatism/graph sparsity for >10x latency and >8x memory reduction at near-SOTA accuracy. numElements=89 inferred from the MPtrj/Alexandria/OMat training-set coverage (89 elements). Abstract/Matbench-level.",
     isFoundationModel: true,
     foundationModelEvidence: "Universal/foundation interatomic potential (Orb family) trained on MPtrj + Alexandria + OMat24 (each covering 89 elements); expands the performance-speed-memory Pareto frontier and is benchmarked on Matbench Discovery.",
+    trainedDatasets: ["omat24", "mptrj", "alexandria"],
+    levelsOfTheory: [
+      { theory: "PBE", variant: "MPA", datasets: ["mptrj", "alexandria"], source: "https://arxiv.org/abs/2504.06231" },
+      { theory: "PBE+U", variant: "MPA", details: "Selected compounds", datasets: ["mptrj"], source: "https://arxiv.org/abs/2504.06231" },
+      { theory: "PBE", variant: "OMat24 AIMD", datasets: ["omat24"], source: "https://arxiv.org/abs/2504.06231" },
+      { theory: "PBE+U", variant: "OMat24 AIMD", details: "Selected compounds", datasets: ["omat24"], source: "https://arxiv.org/abs/2504.06231" },
+    ],
   },
   {
     id: "orb_v2",
@@ -750,6 +785,12 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes: "arXiv abstract (2410.22570) 'Orb: A Fast, Scalable Neural Network Potential' (Neumann, Gin, Rhodes et al., Orbital Materials) introduces the Orb family including Orb-v2, a fast non-equivariant universal potential (3-6x faster than prior universal potentials) with rotational invariance learned rather than imposed. The provided paperUrl is this Orb-family paper, which is the correct citation for Orb-v2. numElements=89 inferred from MPtrj/Alexandria coverage. Abstract-level.",
     isFoundationModel: true,
     foundationModelEvidence: "Universal interatomic potential (Orb family) trained on MPtrj + Alexandria (each covering 89 elements); reported a 31% error reduction on Matbench Discovery at release.",
+    trainedDatasets: ["mptrj", "alexandria"],
+    levelsOfTheory: [
+      { theory: "PBE", variant: "MPA", datasets: ["mptrj", "alexandria"], source: "https://arxiv.org/abs/2410.22570" },
+      { theory: "PBE+U", variant: "MPA", details: "Selected compounds", datasets: ["mptrj"], source: "https://arxiv.org/abs/2410.22570" },
+      { theory: "PBE-D3", variant: "Orb-D3", details: "D3 added to training labels", datasets: ["mptrj", "alexandria"], source: "https://arxiv.org/abs/2410.22570" },
+    ],
   },
   {
     id: "orbmol",
@@ -792,6 +833,9 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes: "WebSearch snippets from the HuggingFace model card (Orbital-Materials/OrbMol) and Orbital's OrbMol blog confirm OrbMol is based on the Orb-v3 architecture, trained on OMol25 (~100M DFT calcs), and requires total charge and spin multiplicity to be specified. Primary pages could not be directly retrieved (egress policy blocks huggingface.co and the orbital domains), so verification is snippet-level; OMol25 element count not confirmed by a source.",
     isFoundationModel: true,
     foundationModelEvidence: "Molecular foundation model built on Orb-v3, trained on the OMol25 dataset (~100M high-accuracy wB97M-V/def2-TZVPD DFT calculations) spanning diverse molecular chemistry - open-shell/ionic electrolytes, metal complexes, and biomolecules - with total-charge and spin-multiplicity conditioning.",
+    levelsOfTheory: [
+      { theory: "ωB97M-V", details: "def2-TZVPD", datasets: ["omol25"], source: "https://github.com/orbital-materials/orb-models/blob/main/MODELS.md" },
+    ],
   },
   {
     id: "orbmol_v2",
@@ -839,20 +883,19 @@ export const INITIAL_NODES: AnyNode[] = [
       "Developer-reported GSCDB138 molecular benchmark, relative to OrbMol-v1.",
     chargeSpinEvidence:
       "ChargeSpinConditioner mixes the system's net charge and spin multiplicity into the backbone; LatentChargeHead + ChargeConditionedEnergyHead handle per-atom charges (HF model card / orb-models release notes, checked 2026-06-11).",
-    datasetEvidence:
-      "Trained on OMol25 and OPoly26 (wB97M-V/def2-TZVPD) per the Orbital-Materials/orbmol-v2 model card, checked 2026-06-11. OPoly26 itself is needs_review in the dataset registry pending a primary source.",
+    datasetEvidence: "Orb model documentation lists OMol25 and OPoly26 at ωB97M-V/def2-TZVPD.",
     licenseEvidence: "Apache-2.0 per the HF model card (checked 2026-06-11).",
     foundationModelEvidence:
       "Pretrained broad molecular potential; the sources checked do not describe it as a 'foundation model', so this is recorded as 'unknown' rather than asserted.",
     verificationStatus: "partially_verified",
-    verifiedSources: [
-      "https://huggingface.co/Orbital-Materials/orbmol-v2",
-      "https://github.com/orbital-materials/orb-models",
-    ],
+    verifiedSources: ["https://huggingface.co/Orbital-Materials/orbmol-v2", "https://github.com/orbital-materials/orb-models", "https://github.com/orbital-materials/orb-models/blob/main/MODELS.md"],
     lastVerifiedDate: "2026-06-11",
     verifiedBy: "llm_assisted",
     evidenceNotes:
       "2026-06-11 (Phase 6): details corroborated across two independent web-search passes of the official HF model card and orb-models release notes (direct page fetch blocked by network policy); full model-card review pending. properties/frameworks inherited from the OrbMol entry pending confirmation. One search summary mis-attributed arXiv:2505.08762 (the OMol25 dataset paper) as an 'OrbMol-v2 paper' — rejected, so no paper is cited.",
+    levelsOfTheory: [
+      { theory: "ωB97M-V", details: "def2-TZVPD", datasets: ["omol25", "opoly26"], source: "https://github.com/orbital-materials/orb-models/blob/main/MODELS.md" },
+    ],
   },
   {
     id: "tfn",
@@ -931,6 +974,7 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "unknown",
     evidenceNotes: "arXiv abstract confirms the SE(3)-Transformer (Fuchs, Worrall, Fischer, Welling, NeurIPS 2020) is a self-attention module for 3D point clouds/graphs equivariant to continuous 3D roto-translations; an early blueprint for equivariant transformers. Official code repo confirmed. It is an architecture, not a trained MLIP. Abstract level.",
     isFoundationModel: false,
+    trainedDatasets: ["qm9", "md17"],
   },
   {
     id: "jmp",
@@ -971,6 +1015,13 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "multi_domain",
     evidenceNotes: "arXiv paper 'From Molecules to Materials: Pre-training Large Generalizable Models for Atomic Property Prediction' (Shoghi et al., ICLR 2024) and the facebookresearch/JMP repo confirm JMP is a supervised multi-domain pre-training strategy training a shared GemNet-OC backbone on ~120M systems from OC20, OC22, ANI-1x and Transition-1x, then fine-tuned on downstream tasks (QM9, rMD17, MatBench, etc.). Marked isFoundationModel false because it is a transferable pretrained backbone requiring per-task fine-tuning, not a directly-usable universal potential (desc itself calls it a precursor to foundation models). Abstract level.",
     isFoundationModel: false,
+    trainedDatasets: ["oc20", "oc22", "ani1x", "transition1x"],
+    levelsOfTheory: [
+      { theory: "ωB97X", variant: "Molecular pretraining", details: "6-31G(d)", source: "https://arxiv.org/abs/2310.16802", datasets: ["ani1x", "transition1x"] },
+      { theory: "RPBE", variant: "OC20 pretraining", source: "https://arxiv.org/abs/2206.08917", datasets: ["oc20"] },
+      { theory: "PBE", variant: "OC22 pretraining", source: "https://arxiv.org/abs/2206.08917", datasets: ["oc22"] },
+      { theory: "PBE+U", variant: "OC22 pretraining", details: "Selected transition-metal oxides", source: "https://arxiv.org/abs/2206.08917", datasets: ["oc22"] },
+    ],
   },
   {
     id: "esen",
@@ -1011,11 +1062,18 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "unknown",
     evidenceNotes: "arXiv 2502.12147 'Learning Smooth and Expressive Interatomic Potentials for Physical Property Prediction' (Meta FAIR, ICML 2025 spotlight) confirms eSEN (equivariant Smooth Energy Network) is a message-passing equivariant GNN building on eSCN/Equiformer with strictly conservative forces (F=-grad E) and a smooth PES; SOTA on materials stability, thermal conductivity and phonons, and it serves as the backbone of Meta's UMA. Implemented in fairchem; trained checkpoints (eSEN-30m-mp, eSEN-30m-oam) exist on Matbench Discovery. Classified as architecture per how the entry is framed; numElements not explicitly cited (checkpoint-dependent). Abstract level.",
     isFoundationModel: false,
+    trainedDatasets: ["omat24", "mptrj", "salex", "omol25", "omc25"],
+    levelsOfTheory: [
+      { theory: "PBE", variant: "OMat, MP and OAM checkpoints", source: "https://huggingface.co/facebook/OMAT24", datasets: ["omat24", "mptrj", "salex"] },
+      { theory: "PBE+U", variant: "OMat, MP and OAM checkpoints", details: "Selected oxides and fluorides", source: "https://huggingface.co/facebook/OMAT24", datasets: ["omat24", "mptrj"] },
+      { theory: "ωB97M-V", variant: "OMol25", details: "def2-TZVPD", source: "https://arxiv.org/abs/2505.08762", datasets: ["omol25"] },
+      { theory: "PBE-D3", variant: "eSEN-S-OMC", source: "https://arxiv.org/abs/2508.02651", datasets: ["omc25"] },
+    ],
   },
   {
     id: "uma",
     type: "node",
-    trainedDatasets: ["oc20", "odac23", "omat24", "omc25", "omol25"],
+    trainedDatasets: ["oc20", "odac23", "omat24", "omc25", "omol25", "oc25", "oc22", "mad16"],
     hasMultipleExperts: true,
     evidenceNotes:
       "2026-06-11: hasMultipleExperts verified — UMA is a \"Mixture of Linear Experts (MoLE)\" model (in-repo description; arXiv:2506.23971). Other fields still needs_review.",
@@ -1056,6 +1114,17 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "universal_foundation",
     isFoundationModel: true,
     foundationModelEvidence: "Trained on ~500M unique 3D structures (>30B atoms) spanning OC20, ODAC23, OMat24, OMC25 and OMol25 (molecules, materials, catalysts); a universal atomic potential from Meta FAIR, NeurIPS 2025 spotlight.",
+    levelsOfTheory: [
+      { theory: "PBE", variant: "omat", source: "https://github.com/facebookresearch/fairchem/blob/main/docs/core/uma.md", datasets: ["omat24"] },
+      { theory: "PBE+U", variant: "omat", details: "Selected oxides and fluorides", source: "https://github.com/facebookresearch/fairchem/blob/main/docs/core/uma.md", datasets: ["omat24"] },
+      { theory: "RPBE", variant: "oc20", details: "Recomputed total energies", source: "https://github.com/facebookresearch/fairchem/blob/main/docs/core/uma.md", datasets: ["oc20"] },
+      { theory: "PBE-D3", variant: "omc and odac", source: "https://github.com/facebookresearch/fairchem/blob/main/docs/core/uma.md", datasets: ["omc25", "odac23"] },
+      { theory: "ωB97M-V", variant: "omol", details: "def2-TZVPD", source: "https://github.com/facebookresearch/fairchem/blob/main/docs/core/uma.md", datasets: ["omol25"] },
+      { theory: "RPBE-D3", variant: "oc25 (UMA 1.2)", source: "https://github.com/facebookresearch/fairchem/blob/main/docs/core/uma.md", datasets: ["oc25"] },
+      { theory: "PBE+U", variant: "oc22 (UMA 1.2)", details: "Spin-polarized oxide surfaces", source: "https://github.com/facebookresearch/fairchem/blob/main/docs/core/uma.md", datasets: ["oc22"] },
+      { theory: "ωB97M-D4rev", variant: "uma-s-1p2p1-ft-d4rev", details: "4M relabelled structures", source: "https://github.com/facebookresearch/fairchem/blob/main/docs/core/uma.md", datasets: ["omol25"] },
+      { theory: "r²SCAN", variant: "uma-s-1p2p1-ft-r2scan", details: "Nonmagnetic, no dispersion", source: "https://github.com/facebookresearch/fairchem/blob/main/docs/core/uma.md", datasets: ["mad16"] },
+    ],
   },
   {
     id: "nequix",
@@ -1098,6 +1167,11 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes: "arXiv 2508.16067 (Teddy Koker & Tess Smidt, MIT Atomic Architects; NeurIPS 2025 AI4Mat workshop) and the atomicarchitects/nequix repo confirm Nequix is a compact (700K-param) E(3)-equivariant NequIP-based foundation potential using equivariant RMS layer norm and the Muon optimizer, trained in ~100 A100 GPU-hours (JAX), ranking 3rd on Matbench-Discovery/MDR Phonon with ~20x lower training cost and ~2 orders of magnitude faster inference than the top model. numElements not explicitly cited (trained on MPtrj). Author list also includes Mit Kotak. Abstract level.",
     isFoundationModel: true,
     foundationModelEvidence: "Paper is titled 'Training a Foundation Model for Materials on a Budget'; Nequix is trained on MPtrj and ranks 3rd overall on the Matbench-Discovery and MDR Phonon benchmarks (broad inorganic chemistry).",
+    trainedDatasets: ["mptrj", "omat24", "salex", "mdr_phonon"],
+    levelsOfTheory: [
+      { theory: "PBE", variant: "MP, OMat and OAM (PFT variants add MDR Phonon)", source: "https://github.com/atomicarchitects/nequix", datasets: ["mptrj", "omat24", "salex", "mdr_phonon"] },
+      { theory: "PBE+U", variant: "MP, OMat and OAM (PFT variants add MDR Phonon)", details: "U applies to selected structures", source: "https://github.com/atomicarchitects/nequix", datasets: ["mptrj", "omat24"] },
+    ],
   },
   {
     id: "pet",
@@ -1179,6 +1253,10 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes: "arXiv 2503.14118 abstract and the official lab-cosmo/pet-mad GitHub confirm PET-MAD is a lightweight universal MLIP based on the Point Edge Transformer, trained on the MAD dataset by the Ceriotti lab (EPFL). GitHub README notes newer PET-MAD-1.5 models covering 102 elements.",
     isFoundationModel: true,
     foundationModelEvidence: "Described as a universal interatomic potential across the periodic table, trained on the Massive Atomistic Diversity (MAD) dataset; PET-MAD-1 covers ~85 elements and PET-MAD-1.5 extends to 102 elements (r2SCAN).",
+    trainedDatasets: ["mad"],
+    levelsOfTheory: [
+      { theory: "PBEsol", details: "Nonmagnetic calculations in Quantum ESPRESSO.", source: "https://arxiv.org/abs/2503.14118", datasets: ["mad"] },
+    ],
   },
   {
     id: "eqv3",
@@ -1220,6 +1298,10 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "multi_domain",
     evidenceNotes: "arXiv 2604.09130 and the official atomicarchitects/equiformer_v3 repo confirm EquiformerV3 as an SE(3)-equivariant graph attention transformer trained/evaluated on OC20 S2EF-2M, MPtrj, OMat24, sAlex and Matbench-Discovery. Primarily an architecture design (trained checkpoints provided). Element count not stated by accessed sources; the provided value of 89 is unconfirmed but consistent with MPtrj/OMat24 coverage, so numElements left null.",
     isFoundationModel: "unknown",
+    trainedDatasets: ["oc20", "mptrj", "omat24", "salex"],
+    levelsOfTheory: [
+      { theory: "PBE", details: "Materials training labels", datasets: ["omat24", "mptrj", "salex"], source: "https://arxiv.org/abs/2604.09130" },
+    ],
   },
   {
     id: "mace_polar1",
@@ -1263,6 +1345,9 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes: "arXiv 2602.19411 and the ACEsuit/mace-foundations repo (folder 'mace_polar_1', release tagged 'mace-polar-1' dated 2026-02-23) confirm MACE-POLAR-1: a polarisable electrostatic MACE foundation model for molecular chemistry augmenting MACE with a non-self-consistent polarisable field and learnable Fukui charge/spin equilibration, trained on OMol25 with M and L variants. Foundation model but domain is molecular chemistry (element count not stated; left null).",
     isFoundationModel: true,
     foundationModelEvidence: "Titled 'A Polarisable Electrostatic Foundation Model for Molecular Chemistry'; trained on the OMol25 dataset (~100M hybrid-DFT / wB97M-V structures) and released as M and L receptive-field variants in ACEsuit/mace-foundations.",
+    levelsOfTheory: [
+      { theory: "ωB97M-V", variant: "M and L", details: "def2-TZVPD", source: "https://arxiv.org/abs/2602.19411", datasets: ["omol25"] },
+    ],
   },
   {
     id: "mace_osaka26",
@@ -1305,6 +1390,12 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes: "arXiv 2603.03223 ('Expanding Universal Machine Learning Interatomic Potentials to 97 Elements') and the official qiqb-osaka/mace-osaka26 repo confirm a MACE-architecture universal potential extending the MACE-Osaka series to 97 elements via the newly built HE26 heavy-element dataset, with strong accuracy on actinides (Am, Cm) plus MPtrj and OFF23 tests.",
     isFoundationModel: true,
     foundationModelEvidence: "Universal MACE-architecture potential covering 97 elements (broadest elemental coverage to date), combining MACE-Osaka24 inorganic + organic data with the HE26 heavy-element/minor-actinide dataset.",
+    trainedDatasets: ["he26", "mptrj", "off23"],
+    levelsOfTheory: [
+      { theory: "PBE", variant: "Inorganic training data", source: "https://arxiv.org/abs/2603.03223", datasets: ["mptrj", "he26"] },
+      { theory: "PBE+U", variant: "Inorganic training data", details: "Selected oxides and fluorides", source: "https://arxiv.org/abs/2603.03223", datasets: ["mptrj", "he26"] },
+      { theory: "ωB97M", variant: "Organic training data", details: "def2-TZVPPD. D3(BJ) was subtracted before combining datasets.", source: "https://arxiv.org/abs/2412.13088", datasets: ["off23"] },
+    ],
   },
   {
     id: "mlanet",
@@ -1343,6 +1434,7 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "unknown",
     evidenceNotes: "arXiv 2603.22810 ('Universal and efficient graph neural networks with dynamic attention for machine learning interatomic potentials') confirms MLANet, an efficient equivariant GNN introducing a dual-path dynamic attention mechanism and a multi-perspective pooling strategy, evaluated on QM7, MD17, Li-containing crystals, 2D materials, catalytic surfaces and charged systems (abstract-level). It is a network design/architecture, not a released universal checkpoint; no official GitHub found.",
     isFoundationModel: false,
+    trainedDatasets: ["qm7", "md17"],
   },
   {
     id: "equiewald",
@@ -1424,6 +1516,10 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes: "arXiv 2603.06567 ('A recipe for scalable attention-based MLIPs: unlocking long-range accuracy with all-to-all node attention') by Eric Qu, Brandon M. Wood, Aditi S. Krishnapriyan and Zachary W. Ulissi confirms AllScAIP, which pairs local neighborhood self-attention with a global all-to-all node attention layer for long-range interactions and scales to O(100M) samples; released via facebookresearch/fairchem with a project page at people.eecs.berkeley.edu/~ericqu/allscaip. Author list matches the provided record.",
     isFoundationModel: true,
     foundationModelEvidence: "Foundation-model-class MLIP that tops the OMol25 leaderboard at release while remaining competitive on OMat24 (materials) and OC20 (catalysts); explicitly compared against the 'next-best foundation model'.",
+    levelsOfTheory: [
+      { theory: "PBE", details: "Materials training labels", datasets: ["omat24"], source: "https://arxiv.org/abs/2603.06567" },
+      { theory: "ωB97M-V", details: "def2-TZVPD reference data", datasets: ["omol25"], source: "https://arxiv.org/abs/2603.06567" },
+    ],
   },
   {
     id: "mace_mag",
@@ -1462,6 +1558,11 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "domain_specific",
     evidenceNotes: "arXiv 2604.08143 ('Equivariant Many-body Message Passing Interatomic Potentials for Magnetic Materials') by Cheuk Hin Ho, Cas van der Oord, James P. Darby, Gabor Csanyi and Christoph Ortner et al. confirms a MACE-framework extension that embeds atomic magnetic moments as explicit degrees of freedom (beyond collinear approximations, with optional spin-orbit coupling) and fine-tunes from a pretrained foundation model. Domain-specific to magnetic materials; author/affiliation match the provided record.",
     isFoundationModel: false,
+    trainedDatasets: ["matpes", "mp_aloe"],
+    levelsOfTheory: [
+      { theory: "PBE", variant: "mMACE research fit", source: "https://arxiv.org/abs/2604.08143", datasets: ["matpes"] },
+      { theory: "r²SCAN", variant: "mMACE research fits", source: "https://arxiv.org/abs/2604.08143", datasets: ["matpes", "mp_aloe"] },
+    ],
   },
   {
     id: "allegro_moe",
@@ -1579,6 +1680,7 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "unknown",
     evidenceNotes: "Nature Communications 12 (2021), s41467-021-27504-0 (Unke et al.) confirms SpookyNet is an ML force field that explicitly treats electronic degrees of freedom (total charge, spin) and nonlocal effects via self-attention in a transformer, with chemically meaningful inductive biases. Confirmed via journal abstract and official OUnke/SpookyNet repo.",
     isFoundationModel: false,
+    trainedDatasets: ["qm7x"],
   },
   {
     id: "gems",
@@ -1617,6 +1719,9 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "domain_specific",
     evidenceNotes: "Science Advances 10, eadn4397 (2024), 'Biomolecular dynamics with machine-learned quantum-mechanical force fields trained on diverse chemical fragments' (Unke, Tkatchenko et al.) confirms GEMS is a SpookyNet-based approach training transferable quantum-accurate ML potentials from diverse fragments for proteins/condensed-phase biomolecular dynamics. Abstract + PMC full text.",
     isFoundationModel: false,
+    levelsOfTheory: [
+      { theory: "PBE0", source: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11809612/", datasets: [], details: "Many-body dispersion (MBD) correction" },
+    ],
   },
 
   // ---------------------------------------------------------------------------
@@ -1863,6 +1968,12 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "universal_foundation",
     evidenceNotes: "arXiv 2506.01686 (Jun 2025) confirms DPA-3 is a multi-layer message-passing GNN built on a Line-Graph Series (LiGS) following scaling laws, and the DPA-3.1-3M LAM tops zero-shot generalization across 12 tasks. (abstract/HTML level).",
     isFoundationModel: "unknown",
+    trainedDatasets: ["openlam", "mptrj", "spice"],
+    levelsOfTheory: [
+      { theory: "PBE", details: "MPtrj encoding within multitask OpenLAM-v1", variant: "DPA-3.1-3M", datasets: ["openlam", "mptrj"], source: "https://arxiv.org/abs/2506.01686" },
+      { theory: "PBE+U", details: "Selected chemistries in the MPtrj encoding", variant: "DPA-3.1-3M", datasets: ["openlam", "mptrj"], source: "https://arxiv.org/abs/2506.01686" },
+      { theory: "ωB97M-D3(BJ)", details: "SPICE2 encoding within multitask OpenLAM-v1", variant: "DPA-3.1-3M", datasets: ["openlam", "spice"], source: "https://arxiv.org/abs/2506.01686" },
+    ],
   },
   {
     id: "mattersim",
@@ -1904,6 +2015,10 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes: "arXiv 2405.04967 and the official model card confirm MatterSim as a Microsoft foundation atomistic model over 89 elements, 0-5000 K and up to 1000 GPa; the paper uses two backbones (M3GNet and Graphormer), and the released v1 checkpoints (1M/5M) use M3GNet.",
     isFoundationModel: true,
     foundationModelEvidence: "Microsoft foundation MLIP covering 89 elements across the periodic table, trained on large-scale first-principles data spanning 0-5000 K and pressures up to 1000 GPa; confirmed by arXiv 2405.04967 and the microsoft/mattersim model card.",
+    levelsOfTheory: [
+      { theory: "PBE", variant: "MatterSim v1", source: "https://arxiv.org/abs/2405.04967", datasets: [] },
+      { theory: "PBE+U", variant: "MatterSim v1", details: "Selected oxides and fluorides", source: "https://arxiv.org/abs/2405.04967", datasets: [] },
+    ],
   },
   {
     id: "nep89",
@@ -1946,6 +2061,7 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes: "arXiv 2504.21286 (Chalmers Computational Materials Group / Fan group) confirms NEP89 as a universal 89-element foundation potential trained via separable natural evolution strategy with empirical-potential-like speed, released in the GPUMD 4.0 distribution. (abstract/group-page level).",
     isFoundationModel: true,
     foundationModelEvidence: "arXiv 2504.21286 titled 'NEP89: Universal neuroevolution potential for inorganic and organic materials across 89 elements'; a broad-coverage universal foundation potential distributed in GPUMD 4.0.",
+    trainedDatasets: ["omat24", "mptrj", "spice"],
   },
   {
     id: "liten",
@@ -1987,6 +2103,11 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes: "arXiv 2507.00884 / Nature Comms confirm LiTEN is an equivariant network with Tensorized Quadrangle Attention modeling three- and four-body interactions in linear time; LiTEN-FF is pre-trained on nablaDFT, fine-tuned on SPICE, and ~10x faster inference than MACE-OFF for ~1000-atom biomolecules. (abstract/snippet level).",
     isFoundationModel: true,
     foundationModelEvidence: "LiTEN-FF is a biomolecular force-field foundation model: pre-trained on nablaDFT (~16M drug-like conformations) and fine-tuned on SPICE; published in Nature Communications (s41467-026-70377-4).",
+    trainedDatasets: ["nabladft", "spice"],
+    levelsOfTheory: [
+      { theory: "ωB97X-D", source: "https://www.nature.com/articles/s41467-026-70377-4", datasets: ["nabladft"], details: "def2-SVP", variant: "Pretraining" },
+      { theory: "ωB97M-D3(BJ)", source: "https://github.com/openmm/spice-dataset", datasets: ["spice"], details: "SPICE reference labels", variant: "Fine-tuning" },
+    ],
   },
   {
     id: "matris",
@@ -2029,6 +2150,11 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes: "arXiv/OpenReview and the official HPC-AI-Team/MatRIS repo confirm MatRIS is an invariant foundation MLIP using an O(N) separable attention for three-body interactions, with 10M-parameter checkpoints (MatRIS-10M-Omat/OAM/MP) trained on OMat24, MPTrj and sAlex, reaching F1 0.847 on Matbench-Discovery at >13x lower training cost than eSEN-30M-MP. numElements not explicitly stated by a source.",
     isFoundationModel: true,
     foundationModelEvidence: "arXiv 2603.02002 'MatRIS: Toward Reliable and Efficient Pretrained Machine Learning Interatomic Potentials'; 10M-parameter pretrained checkpoints on OMat24/MPTrj/sAlex reach SOTA-equivalent F1 0.847 on Matbench-Discovery.",
+    trainedDatasets: ["omat24", "mptrj", "salex"],
+    levelsOfTheory: [
+      { theory: "PBE", details: "Materials training labels", datasets: ["omat24", "mptrj", "salex"], source: "https://arxiv.org/abs/2603.02002" },
+      { theory: "PBE+U", details: "Selected compounds in the reference data", datasets: ["omat24", "mptrj"], source: "https://arxiv.org/abs/2603.02002" },
+    ],
   },
   {
     id: "matris_moe",
@@ -2074,6 +2200,11 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "multi_domain",
     isFoundationModel: true,
     foundationModelEvidence: "arXiv 2604.15821 'Breaking the Training Barrier of Billion-Parameter Universal Machine Learning Interatomic Potentials'; billion-parameter multi-task MoE foundation model (M 2.47B, L 11.50B) trained across molecules, materials, catalysis, MOFs and direct air capture.",
+    levelsOfTheory: [
+      { theory: "PBE", details: "Materials training labels", datasets: ["omat24", "mptrj", "salex"], source: "https://arxiv.org/abs/2604.15821" },
+      { theory: "PBE+U", details: "Selected compounds in the reference data", datasets: ["omat24", "mptrj"], source: "https://arxiv.org/abs/2604.15821" },
+      { theory: "ωB97M-V", details: "def2-TZVPD reference data", datasets: ["omol25"], source: "https://arxiv.org/abs/2604.15821" },
+    ],
   },
   {
     id: "snap",
@@ -2206,6 +2337,10 @@ export const INITIAL_NODES: AnyNode[] = [
     verifiedBy: "llm_assisted",
     evidenceNotes:
       "2026-12-12 auto-update: arXiv:2612.16718 ('Co-designing interatomic potentials with molecular dynamics shifts the accuracy–speed Pareto frontier', submitted ~2026-12-10). Public repo github.com/mushroomfire/mirap (MPL-2.0) confirmed via GitHub fetch: MIRAP = 'Moment-Invariant Radial–Angular Potential', a family co-designed with a GPU LAMMPS/Kokkos MD engine (pair_style mirap/kk + ASE calculator), universal models covering 89 elements in five sizes S→X. Authors Y. Wu, X. Chang, T. Mäkinen, A. Esfandiarpour, T. Ala-Nissila, M. Alava (Aalto). Training (OMat24 for S/M/L/XL; MPtrj + sAlex fine-tune for X) and speed/accuracy figures from abstract + arxiv.org/html snippets; direct arXiv/HF fetch blocked by network egress policy so full text not read. Charge/spin support left unknown pending confirmation.",
+    levelsOfTheory: [
+      { theory: "PBE", details: "Materials training labels", datasets: ["omat24", "mptrj", "salex"], source: "https://arxiv.org/abs/2612.16718" },
+      { theory: "PBE+U", details: "Selected compounds in the reference data", datasets: ["omat24", "mptrj"], source: "https://arxiv.org/abs/2612.16718" },
+    ],
   },
   {
     id: "sgdml",
@@ -2245,6 +2380,7 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "single_system",
     evidenceNotes: "Identity confirmed via sgdml.org and github.com/stefanch/sGDML: a KRR force field fit directly in the gradient (force) domain with energy from closed-form integration, typically fit per-molecule. Note: the provided paperUrl (sciadv.1603015, 2017) is the original GDML paper 'Machine learning of accurate energy-conserving molecular force fields'; the symmetric sGDML variant was formalized later (Chmiela et al., Nat. Commun. 2018; Comput. Phys. Commun. 2019, arXiv:1812.04986). The 2017 paper is a valid same-group founding citation for the method lineage, so not flagged as an error.",
     isFoundationModel: false,
+    trainedDatasets: ["md17", "md22"],
   },
   {
     id: "flare",
@@ -2325,6 +2461,10 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "domain_specific",
     evidenceNotes: "The original AIMNet is 'Accurate and transferable multitask prediction of chemical properties with an atoms-in-molecules neural network' by Zubatyuk, Smith, Leszczynski, Isayev, published in Science Advances 2019 (eaav6490), with code at github.com/aiqm/aimnet. It is a self-consistent message-passing model learning charge-aware atomic representations for organic chemistry; precursor to AIMNet-NSE/AIMNet2.",
     isFoundationModel: false,
+    trainedDatasets: ["ani1x"],
+    levelsOfTheory: [
+      { theory: "ωB97X", details: "ANI-1x geometries relabelled with def2-TZVPP.", source: "https://pmc.ncbi.nlm.nih.gov/articles/PMC6688864/", datasets: ["ani1x"] },
+    ],
   },
   {
     id: "aimnet_nse",
@@ -2365,6 +2505,10 @@ export const INITIAL_NODES: AnyNode[] = [
     numElements: 9,
     evidenceNotes: "Confirmed via Nat. Commun. 2021 paper 'Teaching a neural network to attach and detach electrons from molecules' (Zubatyuk, Smith, Nebgen, Tretiak, Isayev) and the official repo github.com/isayevlab/aimnetnse. AIMNet-NSE (Neural Spin Equilibration) handles arbitrary charge/spin via an SCF-like message-passing loop; README states training on elements {H, C, N, O, F, Si, P, S, Cl} = 9.",
     isFoundationModel: false,
+    trainedDatasets: ["ions12"],
+    levelsOfTheory: [
+      { theory: "PBE0", details: "ma-def2-SVP", source: "https://www.nature.com/articles/s41467-021-24904-0", datasets: ["ions12"] },
+    ],
   },
   {
     id: "hip_nn",
@@ -2449,6 +2593,10 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "domain_specific",
     evidenceNotes: "Confirmed via 'Extending the Applicability of the ANI Deep Learning Molecular Potential to Sulfur and Halogens' (Devereux, Smith, ... Roitberg), JCTC 2020, 16(7), 4192-4202, DOI 10.1021/acs.jctc.0c00121, distributed via TorchANI (github.com/aiqm/torchani). ANI-2x extends ANI-1x to seven elements (H, C, N, O, S, F, Cl), covering ~90% of drug-like chemistry; widely used for organic geometry/energy scans.",
     isFoundationModel: false,
+    trainedDatasets: ["ani2x"],
+    levelsOfTheory: [
+      { theory: "ωB97X", details: "6-31G(d)", source: "https://aiqm.github.io/torchani/api_autogen/torchani.models.html", datasets: ["ani2x"] },
+    ],
   },
   {
     id: "ani_1",
@@ -2489,6 +2637,10 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "domain_specific",
     evidenceNotes: "Confirmed via 'ANI-1: an extensible neural network potential with DFT accuracy at force field computational cost' (Smith, Isayev, Roitberg), Chem. Sci. 2017, 8, 3192, DOI 10.1039/C6SC05720A. Built on Behler-style symmetry-function descriptors with per-element atomic networks, trained on the ANI-1 organic dataset (~20M+ off-equilibrium DFT conformations) covering H, C, N, O. The original release used ASE_ANI (github.com/isayev/ASE_ANI); the maintained official implementation is now TorchANI (github.com/aiqm/torchani).",
     isFoundationModel: false,
+    trainedDatasets: ["ani1"],
+    levelsOfTheory: [
+      { theory: "ωB97X", details: "6-31G(d)", source: "https://pubs.rsc.org/en/content/articlehtml/2017/sc/c6sc05720a", datasets: ["ani1"] },
+    ],
   },
   {
     id: "ani_1x",
@@ -2529,6 +2681,10 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "domain_specific",
     evidenceNotes: "JCP 2018 paper 'Less is more: Sampling chemical space with active learning' (Smith, Nebgen, Lubbers, Isayev, Roitberg) confirms ANI-1x is an active-learning-derived general organic-molecule potential; sources state ANI-1x covers the CHNO elements (4). torchani is the official implementation. Abstract/snippet level.",
     isFoundationModel: false,
+    trainedDatasets: ["ani1x"],
+    levelsOfTheory: [
+      { theory: "ωB97X", details: "6-31G(d)", source: "https://aiqm.github.io/torchani/api_autogen/torchani.models.html", datasets: ["ani1x"] },
+    ],
   },
   {
     id: "ani_1ccx",
@@ -2569,6 +2725,10 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "domain_specific",
     evidenceNotes: "Nature Communications paper 'Approaching coupled cluster accuracy with a general-purpose neural network potential through transfer learning' confirms ANI-1ccx is ANI-1x transfer-learned to CCSD(T)/CBS accuracy, covering CHNO (4 elements). Note the paper is dated 2019 (chunk lists year 2020). torchani is official implementation. Abstract level.",
     isFoundationModel: false,
+    trainedDatasets: ["ani1ccx", "ani1x"],
+    levelsOfTheory: [
+      { theory: "CCSD(T)", details: "CCSD(T)*/CBS approximation, fine-tuned from the DFT model ANI-1x.", source: "https://www.nature.com/articles/s41467-019-10827-4", datasets: ["ani1ccx"] },
+    ],
   },
   {
     id: "aimnet2",
@@ -2611,6 +2771,13 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "domain_specific",
     evidenceNotes: "Chemical Science 2025 paper (Anstine, Zubatyuk, Isayev) 'AIMNet2: a neural network potential to meet your neutral, charged, organic, and elemental-organic needs' confirms coverage of 14 elements (H, B, C, N, O, F, Si, P, S, Cl, As, Se, Br, I) in neutral/charged states, ML short-range + physics-based long-range electrostatics, trained on ~2x10^7 hybrid-DFT calculations. Matches provided DOI 10.1039/D4SC08572H. Abstract level.",
     isFoundationModel: false,
+    trainedDatasets: ["aimnet2", "rgd1"],
+    levelsOfTheory: [
+      { theory: "ωB97M-D3", variant: "AIMNet2", details: "def2-TZVPP", source: "https://pmc.ncbi.nlm.nih.gov/articles/PMC12057637/", datasets: ["aimnet2"] },
+      { theory: "B97-3c", variant: "AIMNet2-2025", details: "Successor to the original AIMNet2-B97-3c checkpoint.", source: "https://huggingface.co/isayevlab/aimnet2-2025", datasets: [] },
+      { theory: "ωB97M-D3", variant: "AIMNet2-NSE", details: "Unrestricted calculations with def2-TZVPP for singlets, doublets and triplets.", source: "https://isayevlab.github.io/aimnetcentral/models/aimnet2nse/", datasets: [] },
+      { theory: "ωB97M-V", variant: "AIMNet2-rxn", details: "AIMNet2 and RGD1 geometries relabelled with def2-TZVPP.", source: "https://huggingface.co/isayevlab/aimnet2-rxn", datasets: ["aimnet2", "rgd1"] },
+    ],
   },
   {
     id: "aceff",
@@ -2652,6 +2819,9 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "domain_specific",
     evidenceNotes: "arXiv:2601.00581 'AceFF: A State-of-the-Art Machine Learning Potential for Small Molecules' (Acellera / De Fabritiis group) confirms a drug-discovery MLIP built on a refined TensorNet architecture, supporting medicinal-chemistry elements H, B, C, N, O, F, Si, P, S, Cl, Br, I (12) including charged states, targeting FEP/RBFE workflows. Acellera/AceFF-2.0 model exists on Hugging Face. Abstract/model-card level.",
     isFoundationModel: false,
+    levelsOfTheory: [
+      { theory: "ωB97M-V", variant: "AceFF 2.0", details: "def2-TZVPPD. Acellera generated its own training structures from PubChem molecules.", source: "https://huggingface.co/Acellera/AceFF-2.0", datasets: [] },
+    ],
   },
   {
     id: "schnet",
@@ -2692,6 +2862,7 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "unknown",
     evidenceNotes: "arXiv:1706.08566 'SchNet: A continuous-filter convolutional neural network for modeling quantum interactions' (Schutt et al., NeurIPS 2017) confirms it as a continuous-filter convolutional architecture with rotationally invariant energies and smooth differentiable PES. Implemented in schnetpack. Architecture/design, not a released universal checkpoint. Abstract level.",
     isFoundationModel: false,
+    trainedDatasets: ["qm9", "md17"],
   },
   {
     id: "dimenet",
@@ -2731,6 +2902,7 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "unknown",
     evidenceNotes: "arXiv:2003.03123 'Directional Message Passing for Molecular Graphs' (Gasteiger, Gross, Gunnemann, ICLR 2020) is the original DimeNet; DimeNet++ is the faster/uncertainty-aware follow-up (arXiv:2011.14115, NeurIPS-W 2020). The gasteigerjo/dimenet repo hosts both. Provided desc correctly distinguishes the two papers. Abstract/README level.",
     isFoundationModel: false,
+    trainedDatasets: ["qm9", "md17"],
   },
   {
     id: "gemnet",
@@ -2771,6 +2943,7 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "domain_specific",
     evidenceNotes: "GemNet-OC is defined in arXiv:2204.02782 'GemNet-OC: Developing Graph Neural Networks for Large and Diverse Molecular Simulation Datasets' (Gasteiger et al., 2022), developed on OC20 for catalyst/surface chemistry. The provided paperUrl (arXiv:2106.08903) is instead the ORIGINAL GemNet paper 'GemNet: Universal Directional Graph Neural Networks for Molecules' (NeurIPS 2021). Provided githubUrl 404s. numElements not confirmed by a cited source (left null). Abstract level.",
     isFoundationModel: false,
+    trainedDatasets: ["oc20", "oc22"],
   },
 
   // Sub-lane for derived or speed-optimized architectures
@@ -2814,6 +2987,7 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "unknown",
     evidenceNotes: "arXiv:2102.03150 'Equivariant message passing for the prediction of tensorial properties and molecular spectra' (Schutt, Unke, Gastegger, ICML 2021) introduces PaiNN (polarizable atom interaction neural network), using coupled scalar/vector features for E(3)-equivariant predictions at lower cost than higher tensors. Implemented in schnetpack. Architecture/design. Abstract level.",
     isFoundationModel: false,
+    trainedDatasets: ["qm9", "md17"],
   },
   {
     id: "sevennet",
@@ -2854,6 +3028,11 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "universal_foundation",
     evidenceNotes: "arXiv:2402.03789 (JCTC 2024) 'Scalable Parallel Algorithm for Graph Neural Network Interatomic Potentials in MD Simulations' confirms SevenNet is a NequIP-based equivariant GNN potential with an efficient LAMMPS-interfaced multi-GPU parallelization scheme; the paper releases the MP-pretrained SevenNet-0 universal potential. Official repo MDIL-SNU/SevenNet confirmed. Element count (chunk gave 89) reflects Materials Project coverage but was not stated verbatim in retrieved sources.",
     isFoundationModel: "unknown",
+    trainedDatasets: ["mptrj"],
+    levelsOfTheory: [
+      { theory: "PBE", variant: "SevenNet-0", source: "https://github.com/MDIL-SNU/SevenNet/blob/main/docs/source/user_guide/pretrained.md", datasets: ["mptrj"] },
+      { theory: "PBE+U", variant: "SevenNet-0", details: "Selected oxides and fluorides", source: "https://github.com/MDIL-SNU/SevenNet/blob/main/docs/source/user_guide/pretrained.md", datasets: ["mptrj"] },
+    ],
   },
 
   {
@@ -2894,6 +3073,7 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "unknown",
     evidenceNotes: "arXiv:2106.01829 (npj Comput. Mater. 2021, NIST/JARVIS) confirms ALIGNN performs message passing on both the atomic bond graph and its line graph so bond angles are explicitly encoded; the base model is a materials-property predictor. The interatomic-potential variant ALIGNN-FF (a separate extension) is reported to cover any combination of 89 elements. Official repo usnistgov/alignn confirmed.",
     isFoundationModel: false,
+    trainedDatasets: ["jarvis_dft"],
   },
   {
     id: "m3gnet",
@@ -2936,6 +3116,13 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes: "arXiv:2202.02450 (Nat. Comput. Sci. 2022, Materials Virtual Lab) confirms M3GNet is a graph network with explicit 3-body interactions that adds atomic coordinates and the lattice matrix to obtain forces/stresses via autodiff, trained on ~10 years of Materials Project relaxations as a universal potential. Official repo materialsvirtuallab/m3gnet confirmed. Exact element count not stated verbatim in retrieved sources; described as covering most of the periodic table.",
     isFoundationModel: true,
     foundationModelEvidence: "arXiv:2202.02450 title 'A Universal Graph Deep Learning Interatomic Potential for the Periodic Table'; trained on Materials Project relaxations to give a universal potential spanning most of the periodic table.",
+    trainedDatasets: ["mpf", "matpes"],
+    levelsOfTheory: [
+      { theory: "PBE", variant: "MPF.2021.2.8", source: "https://github.com/materialsproject/public-docs/blob/main/services/ml-and-ai-applications/mptrj.md", datasets: ["mpf"] },
+      { theory: "PBE+U", variant: "MPF.2021.2.8", details: "Selected oxides and fluorides", source: "https://github.com/materialsproject/public-docs/blob/main/services/ml-and-ai-applications/mptrj.md", datasets: ["mpf"] },
+      { theory: "PBE", variant: "MatGL 2025.2", source: "https://huggingface.co/materialyze/M3GNet-PES-MatPES-PBE-2025.2", datasets: ["matpes"] },
+      { theory: "r²SCAN", variant: "MatGL 2025.2", source: "https://huggingface.co/materialyze/M3GNet-PES-MatPES-r2SCAN-2025.2", datasets: ["matpes"] },
+    ],
   },
   {
     id: "chgnet",
@@ -2979,6 +3166,14 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes: "arXiv:2302.14231 (Ceder group, Berkeley/LBNL) confirms CHGNet is a charge-informed universal potential that regularizes atom features with DFT magnetic moments to infer local charge/oxidation state, pretrained on the MPtrj dataset. Official repo CederGroupHub/chgnet confirmed. Chunk-provided numElements=89 reflects Materials Project coverage but was not stated verbatim in retrieved sources; the desc's 'oxidation state/local charge features' is a reasonable paraphrase of the magnetic-moment charge inference.",
     isFoundationModel: true,
     foundationModelEvidence: "arXiv:2302.14231 (Nat. Mach. Intell. 2023) describes CHGNet as a pretrained universal neural-network potential trained on the Materials Project Trajectory Dataset (>1.5M inorganic structures) spanning most of the periodic table.",
+    trainedDatasets: ["mptrj", "mp_r2scan", "matpes"],
+    levelsOfTheory: [
+      { theory: "PBE", variant: "MPtrj", source: "https://github.com/materialsproject/public-docs/blob/main/services/ml-and-ai-applications/mptrj.md", datasets: ["mptrj"] },
+      { theory: "PBE+U", variant: "MPtrj", details: "Selected oxides and fluorides", source: "https://github.com/materialsproject/public-docs/blob/main/services/ml-and-ai-applications/mptrj.md", datasets: ["mptrj"] },
+      { theory: "r²SCAN", variant: "r2scan transfer model", source: "https://chgnet.lbl.gov/", datasets: ["mp_r2scan"] },
+      { theory: "PBE", variant: "MatGL 1M-2026.9", source: "https://huggingface.co/materialyze/CHGNet-PES-MatPES-PBE-1M-2026.9", datasets: ["matpes"] },
+      { theory: "r²SCAN", variant: "MatGL 1M-2026.9", source: "https://huggingface.co/materialyze/CHGNet-PES-MatPES-r2SCAN-1M-2026.9", datasets: ["matpes"] },
+    ],
   },
 
   // ---------------------------------------------------------------------------
@@ -3043,6 +3238,10 @@ export const INITIAL_NODES: AnyNode[] = [
     verifiedBy: "llm_assisted",
     evidenceNotes:
       "2026-06-11 audit: replaced the fabricated combined inference label with separated cost/speed/accuracy axes; retagged 'foundation model' to 'universal MLIP' per the paper's own framing.",
+    trainedDatasets: ["mptrj", "mp_r2scan", "alexandria", "omat24", "matpes", "omol25", "spice", "qcml", "oc20", "oc22", "odac23", "mad"],
+    levelsOfTheory: [
+      { theory: "PBE", variant: "Distilled from SevenNet-Omni", details: "The mpa teacher relabelled the geometries. Original dataset DFT labels were not used.", source: "https://arxiv.org/abs/2604.10887", datasets: ["mptrj", "mp_r2scan", "alexandria", "omat24", "matpes", "omol25", "spice", "qcml", "oc20", "oc22", "odac23", "mad"] },
+    ],
   },
   {
     id: "sevennet_omni",
@@ -3094,6 +3293,19 @@ export const INITIAL_NODES: AnyNode[] = [
     verifiedBy: "llm_assisted",
     evidenceNotes:
       "2026-06-11 audit: foundation status source-checked. Training-data composition (15 datasets, ~250M structures) and capability tiers still pending detailed review.",
+    trainedDatasets: ["mptrj", "salex", "alexandria", "omat24", "oc22", "matpes", "oc20", "odac23", "omol25", "spice", "qcml", "mad", "mp_r2scan", "mp_aloe"],
+    levelsOfTheory: [
+      { theory: "PBE", variant: "mpa, omat24 and oc22", source: "https://arxiv.org/abs/2510.11241", datasets: ["mptrj", "salex", "alexandria", "omat24", "oc22"] },
+      { theory: "PBE+U", variant: "mpa, omat24 and oc22", details: "U applies to selected structures", source: "https://arxiv.org/abs/2510.11241", datasets: ["mptrj", "omat24", "oc22"] },
+      { theory: "PBE", variant: "matpes_pbe", source: "https://arxiv.org/abs/2510.11241", datasets: ["matpes"] },
+      { theory: "RPBE", variant: "oc20", source: "https://arxiv.org/abs/2510.11241", datasets: ["oc20"] },
+      { theory: "PBE-D3", variant: "odac23", source: "https://arxiv.org/abs/2510.11241", datasets: ["odac23"] },
+      { theory: "ωB97M-V", variant: "omol25_low and omol25_high", source: "https://arxiv.org/abs/2510.11241", datasets: ["omol25"] },
+      { theory: "ωB97M", variant: "spice", details: "The training labels exclude D3.", source: "https://arxiv.org/abs/2510.11241", datasets: ["spice"] },
+      { theory: "PBE0", variant: "qcml", source: "https://arxiv.org/abs/2510.11241", datasets: ["qcml"] },
+      { theory: "PBEsol", variant: "pet_mad", source: "https://arxiv.org/abs/2510.11241", datasets: ["mad"] },
+      { theory: "r²SCAN", variant: "MP and MatPES r²SCAN tasks", source: "https://arxiv.org/abs/2510.11241", datasets: ["mp_r2scan", "matpes", "mp_aloe"] },
+    ],
   },
   {
     id: "pfp_v8",
@@ -3104,8 +3316,7 @@ export const INITIAL_NODES: AnyNode[] = [
     author: "Preferred Networks / Matlantis",
     x: 100,
     y: 900,
-    desc:
-      "Eighth release of the Preferred Potential: a universal MLIP trained on a large r2SCAN meta-GGA dataset, capable of reproducing 45 elements off-the-shelf across crystals, molecules, surfaces, and adsorption structures without fine-tuning. Distributed commercially via the Matlantis SaaS platform.",
+    desc: "Matlantis PFP v8 includes 96-element PBE and 70-element r²SCAN training sets alongside molecular and catalyst data. Access is through Matlantis.",
     paperUrl: "https://arxiv.org/abs/2603.11063",
     isNew: true,
     coverage: ["general materials"],
@@ -3115,7 +3326,7 @@ export const INITIAL_NODES: AnyNode[] = [
     license: "proprietary",
     maintenance: "active",
     lastReviewed: "2026-05-05",
-    trainingData: ["custom r2SCAN", "custom PBE"],
+    trainingData: ["PFP-R2SCAN", "PFP-PBE+U", "PFP-WB97XD", "OC20"],
     tags: ["transformer", "foundation model", "r2SCAN"],
     supportsCharges: false,
     supportsSpins: false,
@@ -3125,15 +3336,23 @@ export const INITIAL_NODES: AnyNode[] = [
     usesAttention: true,
     longRange: false,
     numElements: 96,
-    verificationStatus: "verified",
-    verifiedSources: ["https://arxiv.org/abs/2603.11063", "https://www.lammps.org/workshops/Aug25/poster/joshua-young-qing-jie-li/", "https://matlantis.com/en/news/release-250716/"],
-    lastVerifiedDate: "2026-07-07",
+    verificationStatus: "partially_verified",
+    verifiedSources: ["https://arxiv.org/abs/2603.11063", "https://www.lammps.org/workshops/Aug25/poster/joshua-young-qing-jie-li/", "https://matlantis.com/en/news/release-250716/", "https://matlantis.com/en/product/about-pfp/"],
+    lastVerifiedDate: "2026-12-17",
     verifiedBy: "llm_assisted",
     entityType: "trained_model",
     trainingScope: "universal_foundation",
-    evidenceNotes: "arXiv:2603.11063 (Preferred Networks/Matlantis) and the LAMMPS Aug-2025 poster ('Universal 96-Element MLIP') confirm PFP v8 is the first universal MLIP trained on r2SCAN datasets: PBE-GGA data covers 96 elements, r2SCAN data covers 70 elements, and it reproduces crystals/molecules/surfaces/adsorption for 45 elements off-the-shelf (no fine-tuning) - so the desc's '45 elements off-the-shelf' claim is accurate. Distributed commercially via Matlantis (no public GitHub, consistent with none provided). Underlying network architecture (chunk category 'Transformer') was not detailed in retrieved sources, so architectureFamily left blank.",
+    evidenceNotes: "Table 1 reports separate training sets. The functional attributed to OC20 differs from the original OC20 documentation, so the OC20 level is left unspecified.",
     isFoundationModel: true,
     foundationModelEvidence: "arXiv:2603.11063 'Matlantis-PFP v8' and Matlantis/LAMMPS sources describe a single universal MLIP spanning 96 elements (H to Cm) trained on >60M DFT structures across bulk materials and molecules, delivered via the commercial Matlantis platform.",
+    hostedUrl: "https://matlantis.com/en/product/about-pfp/",
+    trainedDatasets: ["oc20"],
+    levelsOfTheory: [
+      { theory: "PBE", variant: "PFP-PBE", source: "https://arxiv.org/abs/2603.11063", datasets: [] },
+      { theory: "PBE+U", variant: "PFP-PBE+U", source: "https://arxiv.org/abs/2603.11063", datasets: [] },
+      { theory: "r²SCAN", variant: "PFP-R2SCAN", source: "https://arxiv.org/abs/2603.11063", datasets: [] },
+      { theory: "ωB97X-D", variant: "PFP-WB97XD", datasets: [], source: "https://arxiv.org/html/2603.11063v1" },
+    ],
   },
   {
     id: "orion",
@@ -3175,6 +3394,10 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "domain_specific",
     evidenceNotes: "arXiv:2604.05769 'ORION: Unifying Top-Down and Bottom-Up Chemical Space Sampling for a Universal Organic Force Field' (2026) confirms ORION is a Neuroevolution Potential (NEP) organic force field for C, H, O, N, S, P (6 elements), trained via a unified top-down/bottom-up sampling strategy; it predicts forces far more accurately than ReaxFF while running ~215x faster on identical hardware, covering bond breaking/formation, aromatic growth, H-bonding, vdW and pi-stacking. Domain-specific (organic chemistry), not a broad periodic-table foundation model. GitHub brucefan1983/GPUMD is the authoritative NEP/GPUMD framework used to run the model (ORION-specific checkpoint files may be released separately).",
     isFoundationModel: false,
+    trainedDatasets: ["transition1x", "md22", "omol25", "spice"],
+    levelsOfTheory: [
+      { theory: "Mixed references", details: "One fit combines PBE-D3, ωB97M-V, ωB97M-D3(BJ), CCSD(T) water and other references after energy alignment. Table 1 lists the methods for each subset.", source: "https://arxiv.org/pdf/2604.05769#page=6", datasets: ["transition1x", "md22", "omol25", "spice"] },
+    ],
   },
   {
     id: "omni_p2x",
@@ -3217,6 +3440,11 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes: "Abstract- and README-level confirmation: ANI-based (TorchANI atomic environment vector, MS-ANI-style) ensemble supporting exactly H, C, N, O, F, S, Cl (7 elements), trained on excited-state (TD-DFT) plus ground-state (CCSD(T)) data with an oscillator-strength feature; approaches TD-DFT quality for UV/vis and beats semiempirical (TD-DFTB). Distributed in MLatom (MIT).",
     isFoundationModel: true,
     foundationModelEvidence: "Authors describe it as the first universal neural network potential for molecular excited and ground electronic states (Nature Communications 2026 / ChemRxiv).",
+    trainedDatasets: ["pubchemqc", "ani1ccx"],
+    levelsOfTheory: [
+      { theory: "TD-B3LYP", variant: "Ground and excited states", details: "6-31+G*", source: "https://www.nature.com/articles/s41467-026-71380-5", datasets: ["pubchemqc"] },
+      { theory: "CCSD(T)", variant: "Ground state", details: "CCSD(T)*/CBS approximation.", source: "https://www.nature.com/articles/s41467-026-71380-5", datasets: ["ani1ccx"] },
+    ],
   },
   {
     id: "grace_off",
@@ -3259,6 +3487,10 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes: "ChemRxiv (Apr 2026) and GitHub (heid-lab/grace-off) confirm GRACE-architecture MLIP trained on SPICE v2.0, ASE-integrated, 1- and 2-layer small/medium/large variants; two-layer models reported to outperform MACE-OFF (incl. MACE-OFF24(M)) on organic single-point/torsional/condensed-phase properties. Element count is the 10-element organic subset of SPICE 2.0 (which itself has 17 elements).",
     isFoundationModel: true,
     foundationModelEvidence: "Positioned as a foundation potential for organic-liquid and biomolecular MD, trained on the chemically diverse SPICE v2.0 dataset; organic subset covers 10 elements (H, C, N, O, F, P, S, Cl, Br, I).",
+    trainedDatasets: ["spice"],
+    levelsOfTheory: [
+      { theory: "ωB97M-D3(BJ)", variant: "SPICE 2.0", details: "def2-TZVPPD", source: "https://doi.org/10.1021/acs.jctc.6c01169", datasets: ["spice"] },
+    ],
   },
   {
     id: "omnimol",
@@ -3298,6 +3530,9 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "domain_specific",
     evidenceNotes: "arXiv 2601.10791 (\"OmniMol: Transferring Particle Physics Knowledge to Molecular Dynamics with Point-Edge Transformers\") confirms transformer/PET model adapted from the Omnilearned foundation model (~1B LHC particle jets) via cross-domain transfer, with an interaction-matrix attention bias; on OMol25, OmniMol-M beats a 1B-parameter baseline transformer with ~20x fewer parameters. Framed as a proof-of-concept cross-discipline transfer rather than a released broad foundation potential.",
     isFoundationModel: "unknown",
+    levelsOfTheory: [
+      { theory: "ωB97M-V", details: "def2-TZVPD reference data", datasets: ["omol25"], source: "https://arxiv.org/abs/2601.10791" },
+    ],
   },
 
   // ---------------------------------------------------------------------------
@@ -3345,6 +3580,10 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes: "arXiv 2503.05771 and Matbench Discovery model page confirm a hybrid invariant/O(3)-equivariant message-passing potential with conservative (gradient-based) forces and stress, trained on MPtrj covering 89 elements, achieving SOTA on Matbench Discovery with speedups over SevenNet-l3i5 and EquiformerV2. GitHub is the group's divelab/AIRS monorepo.",
     isFoundationModel: true,
     foundationModelEvidence: "\"A Materials Foundation Model via Hybrid Invariant-Equivariant Architectures\" trained on MPtrj (~1.58M structures, 89 elements) and ranked on Matbench Discovery.",
+    trainedDatasets: ["mptrj"],
+    levelsOfTheory: [
+      { theory: "PBE", details: "Materials training labels", datasets: ["mptrj"], source: "https://arxiv.org/abs/2503.05771" },
+    ],
   },
   {
     id: "mace_mh1",
@@ -3390,6 +3629,14 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "universal_foundation",
     isFoundationModel: true,
     foundationModelEvidence: "Multi-head MACE foundation model unifying molecular, surface, and inorganic crystal chemistry across 89 elements (arXiv 2510.25380; HuggingFace mace-foundations/mace-mh-1).",
+    levelsOfTheory: [
+      { theory: "PBE", variant: "OMat24 and MPtrj heads", source: "https://arxiv.org/abs/2510.25380", datasets: ["omat24", "mptrj"] },
+      { theory: "PBE+U", variant: "OMat24 and MPtrj heads", details: "Selected oxides and fluorides", source: "https://arxiv.org/abs/2510.25380", datasets: ["omat24", "mptrj"] },
+      { theory: "ωB97M-V", variant: "OMol head", details: "Neutral subset", source: "https://arxiv.org/abs/2510.25380", datasets: ["omol25"] },
+      { theory: "ωB97M-D3(BJ)", variant: "SPICE head", source: "https://arxiv.org/abs/2510.25380", datasets: ["spice"] },
+      { theory: "B3LYP", variant: "RGD1 head", details: "6-31G*", source: "https://arxiv.org/abs/2510.25380", datasets: ["rgd1"] },
+      { theory: "r²SCAN", variant: "MatPES head", source: "https://arxiv.org/abs/2510.25380", datasets: ["matpes"] },
+    ],
   },
   {
     id: "umof_mh",
@@ -3431,6 +3678,9 @@ export const INITIAL_NODES: AnyNode[] = [
     entityType: "trained_model",
     architectureFamily: "MACE / ACE",
     trainingScope: "domain_specific",
+    levelsOfTheory: [
+      { theory: "r²SCAN-D4", variant: "uMOF fine-tune", datasets: ["umof"], source: "https://arxiv.org/abs/2608.28100" },
+    ],
   },
   {
     id: "umof_polar",
@@ -3471,6 +3721,9 @@ export const INITIAL_NODES: AnyNode[] = [
     entityType: "trained_model",
     architectureFamily: "MACE / ACE",
     trainingScope: "domain_specific",
+    levelsOfTheory: [
+      { theory: "r²SCAN-D4", variant: "uMOF fine-tune", datasets: ["umof"], source: "https://arxiv.org/abs/2608.28100" },
+    ],
   },
   {
     id: "nequip_oam",
@@ -3520,6 +3773,10 @@ export const INITIAL_NODES: AnyNode[] = [
     verifiedBy: "llm_assisted",
     evidenceNotes:
       "2026-08-10 auto-update: arXiv 2607.28461 title and author list (Kavanagh, Glover, Bharadwaj, Johansson, Witt, Musaelian, Kozinsky et al.; mir-group / Harvard Kozinsky lab) corroborated across multiple independent web-search passes; the NequIP v0.15.0 release (github.com/mir-group/nequip discussion #548) and Matbench Discovery model slugs (nequip-oam-l-0.1, nequip-oam-xl-0.1) confirm the OAM foundation potentials. Direct fetch of arXiv, nequip.net, Zenodo and Matbench Discovery blocked by network egress policy, so the full paper was not read: OAM = OMat24 pretrain + MPtrj/sAlex fine-tune (per model cards). Element count recorded as ~89 (OMat24/MPTrj coverage) not directly confirmed; speed/accuracy tiers left unset pending paper read. 2026-09-05 re-verification during PR consolidation: arXiv 2607.28461 title ('Fast and Accurate Foundation Models for Equivariant Machine-Learned Interatomic Potentials') and the OAM recipe (OMat24 ~101M-frame pretrain, fine-tuned on sAlex ~10.5M + MPTrj ~1.5M) re-confirmed, as was the published model page nequip.net/models/mir-group/Allegro-OAM-L:0.1. Charge/spin support recorded false (no charge/spin conditioning in the NequIP OAM potentials).",
+    levelsOfTheory: [
+      { theory: "PBE", details: "Materials training labels", datasets: ["omat24", "mptrj", "salex"], source: "https://arxiv.org/abs/2607.28461" },
+      { theory: "PBE+U", details: "Selected compounds in the reference data", datasets: ["omat24", "mptrj"], source: "https://arxiv.org/abs/2607.28461" },
+    ],
   },
   {
     id: "allegro_oam",
@@ -3569,6 +3826,10 @@ export const INITIAL_NODES: AnyNode[] = [
     verifiedBy: "llm_assisted",
     evidenceNotes:
       "2026-08-10 auto-update: arXiv 2607.28461 title and author list corroborated across multiple independent web-search passes; the mir-group/allegro README (E(3)-equivariant NequIP-framework extension) and Matbench Discovery model slug (allegro-oam-l-0.1) confirm the Allegro-OAM foundation potential. Direct fetch of arXiv, nequip.net, Zenodo and Matbench Discovery blocked by network egress policy, so the full paper was not read: OAM = OMat24 pretrain + MPtrj/sAlex fine-tune (per model card). Element count recorded as ~89 (OMat24/MPTrj coverage) not directly confirmed; speed/accuracy tiers left unset pending paper read. 2026-09-05 re-verification during PR consolidation: arXiv 2607.28461 title ('Fast and Accurate Foundation Models for Equivariant Machine-Learned Interatomic Potentials') and the OAM recipe (OMat24 ~101M-frame pretrain, fine-tuned on sAlex ~10.5M + MPTrj ~1.5M) re-confirmed, as was the published model page nequip.net/models/mir-group/Allegro-OAM-L:0.1. Charge/spin support recorded false (no charge/spin conditioning in the Allegro OAM potential).",
+    levelsOfTheory: [
+      { theory: "PBE", details: "Materials training labels", datasets: ["omat24", "mptrj", "salex"], source: "https://arxiv.org/abs/2607.28461" },
+      { theory: "PBE+U", details: "Selected compounds in the reference data", datasets: ["omat24", "mptrj"], source: "https://arxiv.org/abs/2607.28461" },
+    ],
   },
   {
     id: "gptff_mol",
@@ -3614,6 +3875,9 @@ export const INITIAL_NODES: AnyNode[] = [
     verifiedBy: "llm_assisted",
     evidenceNotes:
       "2026-07-28 auto-update: arXiv 2607.21369 ('Graph Neural Network Force Fields (GPTFF-mol) for Organic Molecules from Optimization Trajectories (OpenGEM26)', submitted ~2026-07-23), title, abstract, dataset (OpenGEM26) and author list (Yifan Huang, Fankai Xie, Jiangnan Zheng, Tenglong Lu, Sheng Meng, Miao Liu — same IOP CAS/Atomly group as GPTFF) corroborated across multiple independent web-search passes; direct arXiv/HF/GitHub fetch blocked by network egress policy, so full text was not read. githubUrl points at the canonical GPTFF org repo (github.com/atomly-materials-research-lab/GPTFF); a dedicated GPTFF-mol / OpenGEM26 code+weights release was not separately confirmed at review time. Charge/spin support and license left unknown/unset pending confirmation. 2026-09-05 re-verification during PR consolidation: arXiv 2607.21369 title, submission date (2026-07-23), the OpenGEM26 dataset description (200k molecules / 4.4M conformations / H,C,N,O,S,Cl up to 10 heavy atoms at wB97X-D) and the author list re-confirmed.",
+    levelsOfTheory: [
+      { theory: "ωB97X-D", details: "def2-SVP / def2-TZVP", datasets: ["opengem26"], source: "https://arxiv.org/abs/2607.21369" },
+    ],
   },
   {
     id: "gptff_metal",
@@ -3661,6 +3925,9 @@ export const INITIAL_NODES: AnyNode[] = [
     verifiedBy: "llm_assisted",
     evidenceNotes:
       "2026-12-10 auto-update: arXiv 2612.12825 ('GPTFF-metal: A machine learning interatomic potential for metals and alloys validated across multiple properties', submitted ~2026-12-08) surfaced via multiple independent web-search passes; the public GitHub repo github.com/atomly-materials-research-lab/GPTFF2 (MIT) was confirmed by direct fetch and its pretrained/OMAT24-Metal/README.md documents the metal checkpoints (GPTFF2-Metal-Energy, GPTFF2-Metal-Force), ~24.3M OMat24 metal/alloy training configs over 60 metals, ~1,218,460 parameters, and energy/force/stress MAEs. GPTFF2 is an upgraded GPTFF (per-atom energy summation, Legendre-polynomial angle encoding with smooth radial cutoff, optional transformer-style local multi-head attention over neighbors); README describes it as graph-based and a development of a Transformer force field, so categorized Transformer / family GPTFF (same Atomly/IOP CAS group as GPTFF and GPTFF-mol). Direct arXiv/HuggingFace fetch blocked by network egress policy, so the full paper was not read: author list not individually confirmed (recorded as the Atomly/IOP CAS group behind the GPTFF2 repo; original GPTFF is Xie, Lu, Meng, Liu). Charge/spin conditioning not documented, left null; isFoundationModel left 'unknown' (metal/alloy-specialized rather than all-element universal).",
+    levelsOfTheory: [
+      { theory: "PBE", details: "Materials training labels", datasets: ["omat24"], source: "https://arxiv.org/abs/2612.12825" },
+    ],
   },
   {
     id: "trace",
@@ -3773,6 +4040,7 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "unknown",
     evidenceNotes: "arXiv 2409.15800 / npj Computational Materials 2025 (Chang & Zhu) and GitHub JakechiC/MGNN confirm a rotation-invariant message-passing architecture using moment-based representations of 3D molecular graphs, reaching SOTA on QM9 and revised MD17 and generalizing to 3BPA and 25-element high-entropy alloys. This is an architecture/method rather than a released foundation checkpoint.",
     isFoundationModel: false,
+    trainedDatasets: ["qm9", "rmd17", "md17", "3bpa"],
   },
   {
     id: "hydragnn",
@@ -3819,6 +4087,10 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "universal_foundation",
     isFoundationModel: true,
     foundationModelEvidence: "Multi-task atomistic graph foundation model jointly trained on 16 first-principles datasets (~544M structures, 85+ elements) at exascale (arXiv 2604.15380).",
+    levelsOfTheory: [
+      { theory: "PBE", details: "Materials training labels", datasets: ["omat24", "mptrj"], source: "https://arxiv.org/abs/2604.15380" },
+      { theory: "ωB97M-V", details: "def2-TZVPD reference data", datasets: ["omol25"], source: "https://arxiv.org/abs/2604.15380" },
+    ],
   },
   {
     id: "qnep",
@@ -3902,6 +4174,10 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes: "arXiv 2603.02089 ('High-quality, high-information datasets for universal atomistic machine learning', Ceriotti/lab-cosmo, March 2026) introduces the MAD-1.5 dataset and PET-MAD-1.5 models trained for 102 elements at r2SCAN; described as more robust, more accurate and faster than the original PET-MAD. Confirmed at abstract/search level plus the lab-cosmo distribution repos.",
     isFoundationModel: true,
     foundationModelEvidence: "Generally applicable universal interatomic potential covering 102 elements at the r2SCAN meta-GGA level, spanning molecules, clusters, surfaces, low-dimensional and bulk crystal structures. 2026-12-04: PET-MAD-1.6 folded into this entry as a minor release rather than a separate node (proposed as pet_mad16 in unmerged PR #89). Checked against the lab-cosmo/upet README (shallow clone 2026-12-04): 'The PET-MAD-1.6 models trained for 102 elements at the r2SCAN level of theory ... On top of the MAD-1.5 training data, they were additionally trained on catalytic surfaces ... They also come in a new M size'; the README cites the same arXiv 2603.02089 for PET-MAD-1.6 or PET-MAD-1.5 and recommends PET-MAD-1.6 (XS, S, M) for molecular dynamics.",
+    trainedDatasets: ["mad15", "omat24"],
+    levelsOfTheory: [
+      { theory: "r²SCAN", details: "Pretrained on OMat24, then fine-tuned on all-electron MAD-1.5 calculations. The auxiliary PBE heads were discarded after training.", source: "https://arxiv.org/abs/2603.02089", datasets: ["mad15"] },
+    ],
   },
   {
     id: "densnet",
@@ -3987,6 +4263,10 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes: "arXiv 2601.16195 ('Pushing the limits of unconstrained machine-learned interatomic potentials', Bigi, Pegolo, Mazitov, Ceriotti, 2026), the EPFL/NCCR-MARVEL highlights, the upet repo, and the Matbench Discovery model page (pet-oam-xl-1.0.0) all confirm the model, its OAM training mixture, and top leaderboard position.",
     isFoundationModel: true,
     foundationModelEvidence: "Extra-large unconstrained PET trained on OMat24 + subsampled Alexandria + MPtrj (the OAM mixture) for materials discovery; reached top of the Matbench Discovery leaderboard at release.",
+    trainedDatasets: ["omat24", "salex", "mptrj"],
+    levelsOfTheory: [
+      { theory: "PBE", details: "Materials Project settings. Pretrained on OMat24, then fine-tuned on sAlex and MPtrj.", source: "https://lab-cosmo.github.io/upet/latest/models.html", datasets: ["omat24", "salex", "mptrj"] },
+    ],
   },
   {
     id: "alphanet",
@@ -4028,6 +4308,10 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "universal_foundation",
     evidenceNotes: "arXiv 2501.07155 ('AlphaNet: Scaling Up Local-frame-based Atomistic Interatomic Potential', published in npj Computational Materials, s41524-025-01817-w) confirms a local-frame equivariant potential using learnable geometric transitions instead of spherical-harmonic tensor products, benchmarked on OC2M and Matbench Discovery with an OMat24-pretrained foundation variant. Abstract/journal-level confirmation.",
     isFoundationModel: "unknown",
+    trainedDatasets: ["omat24", "mptrj"],
+    levelsOfTheory: [
+      { theory: "PBE", details: "Materials training labels", datasets: ["omat24", "mptrj"], source: "https://arxiv.org/abs/2501.07155" },
+    ],
   },
   {
     id: "tace",
@@ -4069,6 +4353,10 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "universal_foundation",
     evidenceNotes: "arXiv 2509.14961 ('Spectral/Spatial Tensor Atomic Cluster Expansion with Universal Embeddings in Cartesian Space', Zemin Xu, Wenbo Xie, Daiqian Xie, P. Hu; v3 March 2026) and the github.com/xvzemin/tace repo confirm the irreducible-Cartesian-tensor ACE framework with universal embeddings (fidelity/charge/magnetic-moment/field conditioning) and a Latent Ewald Summation long-range module. Matches provided description.",
     isFoundationModel: "unknown",
+    trainedDatasets: ["omat24", "mptrj"],
+    levelsOfTheory: [
+      { theory: "PBE", details: "Materials training labels", datasets: ["omat24", "mptrj"], source: "https://arxiv.org/abs/2509.14961" },
+    ],
   },
   {
     id: "transip",
@@ -4110,6 +4398,9 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "domain_specific",
     evidenceNotes: "arXiv 2510.00027 ('Learning Inter-Atomic Potentials without Explicit Equivariance', Elhag, Raja, Morehead, Blau, Zhao, Tyrchan, Nittinger, Morris, Bronstein) confirms a non-equivariant transformer that learns SO(3)-equivariance via a latent embedding-space alignment loss, trained/evaluated on OMol25 (a molecular DFT dataset spanning 83 elements) with 40-60% improvement over a data-augmentation baseline. numElements left null since the 83-element figure describes the OMol25 dataset rather than an explicitly stated model coverage.",
     isFoundationModel: false,
+    levelsOfTheory: [
+      { theory: "ωB97M-V", details: "def2-TZVPD reference data", datasets: ["omol25"], source: "https://arxiv.org/abs/2510.00027" },
+    ],
   },
 
   // ---------------------------------------------------------------------------
@@ -4155,6 +4446,7 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "unknown",
     evidenceNotes: "arXiv 2501.19216 ('E2Former: An Efficient and Equivariant Transformer with Linear-Scaling Tensor Products'; NeurIPS 2025 Spotlight per the neurips.cc poster and github.com/liyy2/E2Former) confirms the Wigner 6j convolution shifting compute from edges O(|E|) to nodes O(|V|) while preserving E(3) equivariance, with 7x-30x speedups on OC20/OC22/SPICE/MD17/MD22. It is an architecture (no single released universal checkpoint of its own), hence trainingScope unknown.",
     isFoundationModel: false,
+    trainedDatasets: ["oc20", "oc22", "spice", "md17", "md22"],
   },
   {
     id: "ubio_molfm",
@@ -4195,6 +4487,10 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes: "arXiv 2602.17709 ('UBio-MolFM: A Universal Molecular Foundation Model for Bio-Systems', IQuest Research) and github.com/IQuestLab/UBio-MolFM confirm the three components: the UBio-Mol26 dataset (two-pronged multi-fidelity strategy, up to ~1,200-atom protein environments), the E2Former-V2 backbone (EAAS + Long-Short Range modelling, ~4x throughput), and a three-stage curriculum-learning protocol. Matches provided description.",
     isFoundationModel: true,
     foundationModelEvidence: "Self-described universal molecular foundation model for bio-systems, trained on the ~17M-configuration UBio-Mol26 dataset covering proteins, nucleic acids, lipids, drug-like molecules and biologically important ions/metals; targets ab-initio-level fidelity up to ~1,500-atom systems. Scope is biomolecular (domain-scoped) rather than general materials.",
+    trainedDatasets: ["ubio_mol26"],
+    levelsOfTheory: [
+      { theory: "ωB97M-D3", details: "def2-TZVP for H and metal ions, def2-TZVPD otherwise", datasets: ["ubio_mol26"], source: "https://arxiv.org/abs/2602.17709" },
+    ],
   },
   {
     id: "fennix_bio1",
@@ -4205,10 +4501,9 @@ export const INITIAL_NODES: AnyNode[] = [
     author: "Plé, Adjoua, Benali, Posenitskiy, Villot, Lagardère, Piquemal (Sorbonne Université / Qubit Pharmaceuticals)",
     x: 6260,
     y: 320,
-    desc:
-      "Force-field-enhanced foundation MLIP for drug design built on the FENNIX hybrid framework: an Allegro E(3)-equivariant local embedding (256 scalar features, 16 equivariant channels up to l_max=2, three interaction layers, 5.3 Å cutoff) coupled with physics-grounded energy terms — short-range ZBL repulsion, Coulomb electrostatics with fluctuating atom-centred charges, and explicit dispersion. Trained on an extended SPICE2 synthetic-QM dataset and integrated with Tinker-HP for reactive molecular dynamics including quantum nuclear effects. Sets a new sub-kcal/mol standard on the Freesolv hydration-free-energy benchmark and supports protein folding, protein-ligand binding free energies, and chemical reactions.",
+    desc: "Hybrid biomolecular force field combining a RaSTER neural representation with explicit physical interactions, including repulsion, dispersion and electrostatics. Trained on relabelled molecular data and additional solvated systems.",
     githubUrl: "https://github.com/thomasple/FeNNol",
-    paperUrl: "https://doi.org/10.26434/chemrxiv-2025-f1hgn",
+    paperUrl: "https://doi.org/10.26434/chemrxiv-2025-f1hgn-v3",
     isNew: true,
     coverage: ["organic molecules", "biomolecules", "proteins", "electrolytes"],
     useCases: ["drug discovery", "hydration free energies", "protein folding", "protein-ligand binding", "reactive MD"],
@@ -4217,7 +4512,7 @@ export const INITIAL_NODES: AnyNode[] = [
     license: "LGPL-3.0",
     maintenance: "active",
     lastReviewed: "2026-05-15",
-    trainingData: ["SPICE2", "extended SPICE2"],
+    trainingData: ["Ocean (including relabelled SPICE 2 and ANI-2x structures)"],
     tags: ["equivariant", "force-field-enhanced", "biomolecular", "drug design", "foundation model", "JAX", "charge-aware"],
     supportsCharges: true,
     supportsSpins: false,
@@ -4226,16 +4521,20 @@ export const INITIAL_NODES: AnyNode[] = [
     architecture: "gnn",
     usesAttention: false,
     longRange: true,
-    verificationStatus: "verified",
-    verifiedSources: ["https://chemrxiv.org/doi/10.26434/chemrxiv-2025-f1hgn", "https://tinker-hp.org/release-of-the-fennixbio1-foundation-machine-learning-model-for-drug-design", "https://github.com/thomasple/FeNNol"],
-    lastVerifiedDate: "2026-07-07",
+    verificationStatus: "partially_verified",
+    verifiedSources: ["https://chemrxiv.org/doi/10.26434/chemrxiv-2025-f1hgn", "https://tinker-hp.org/release-of-the-fennixbio1-foundation-machine-learning-model-for-drug-design", "https://github.com/thomasple/FeNNol", "https://doi.org/10.26434/chemrxiv-2025-f1hgn-v3"],
+    lastVerifiedDate: "2026-12-17",
     verifiedBy: "llm_assisted",
     entityType: "trained_model",
-    architectureFamily: "Allegro / E(3)-equivariant (FeNNol/FENNIX hybrid)",
+    architectureFamily: "FeNNix / RaSTER",
     trainingScope: "domain_specific",
-    evidenceNotes: "ChemRxiv preprint 'A Foundation Model for Accurate Atomistic Simulations in Drug Design' and the Tinker-HP release page confirm identity: a FeNNol/FENNIX hybrid coupling an Allegro E(3)-equivariant embedding with physical energy terms, trained on synthetic QM (SPICE2-style) data, integrated with Tinker-HP via Deep-HP, sub-kcal/mol on the Freesolv hydration free-energy benchmark. Abstract/release-page level. Domain is biomolecular/drug design rather than periodic-table-wide materials.",
+    evidenceNotes: "The revised preprint describes RaSTER, multi-QEq and the relabelled training set.",
     isFoundationModel: true,
     foundationModelEvidence: "Explicitly released and described by the authors (Ple, Adjoua, Piquemal et al.) and Tinker-HP as a 'foundation machine learning model for drug design' for accurate reactive atomistic simulations of biological systems; weights released on Hugging Face.",
+    trainedDatasets: ["ocean", "spice", "ani2x"],
+    levelsOfTheory: [
+      { theory: "ωB97M-D3(BJ)", details: "Ocean includes SPICE 2 and ANI-2x structures relabelled with D3(BJ), ccECP and aug-cc-pVTZ.", source: "https://doi.org/10.26434/chemrxiv-2025-f1hgn", datasets: ["ocean", "spice", "ani2x"] },
+    ],
   },
 
   // ---------------------------------------------------------------------------
@@ -4279,6 +4578,7 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "unknown",
     evidenceNotes: "Nature Communications 2017 (ncomms13890) / arXiv 1609.08259 'Quantum-chemical insights from deep tensor neural networks' by Schutt, Arbabzadah, Chmiela, Muller, Tkatchenko confirm a deep tensor NN using learned element embeddings and tensorised pairwise interactions for molecular energies (~1 kcal/mol). Identity and precursor-to-SchNet framing consistent with sources. Abstract level.",
     isFoundationModel: false,
+    trainedDatasets: ["qm9"],
   },
   {
     id: "cgcnn",
@@ -4323,6 +4623,7 @@ export const INITIAL_NODES: AnyNode[] = [
     architectureFamily: "Crystal graph convolutional network (periodic-crystal GNN)",
     trainingScope: "unknown",
     evidenceNotes: "arXiv 1710.10324 (Phys. Rev. Lett. 120, 145301, 2018) by Tian Xie & Jeffrey C. Grossman confirms CGCNN: a GNN operating directly on periodic crystal graphs (atoms as nodes, multi-edge bonds within a cutoff) for interpretable materials-property prediction; official repo txie-93/cgcnn. It is a property-prediction GNN rather than an interatomic potential, which the desc reflects. Abstract level.",
+    trainedDatasets: ["materials_project"],
   },
   {
     id: "physnet",
@@ -4362,6 +4663,7 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "unknown",
     evidenceNotes: "arXiv 1902.08408 (JCTC 2019) by Oliver T. Unke & Markus Meuwly confirms PhysNet predicts energies, forces, dipole moments and partial charges with explicit electrostatic (Coulomb via learned charges) and dispersion terms; SOTA on QM9/MD17/ISO17. Matches the provided description. Abstract level.",
     isFoundationModel: false,
+    trainedDatasets: ["qm9", "md17", "ani1x"],
   },
   {
     id: "megnet",
@@ -4401,6 +4703,7 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "unknown",
     evidenceNotes: "Chem. Mater. 2019, 31(9):3564-3572 'Graph Networks as a Universal ML Framework for Molecules and Crystals' by Chen, Ye, Zuo, Zheng, Ong confirms MEGNet: a graph network with global state inputs unifying molecules and crystals; official repo materialsvirtuallab/megnet. Same-group ancestor of M3GNet/CHGNet. It is a property-prediction framework (as the desc states) rather than a universal potential, so isFoundationModel=false. Abstract level.",
     isFoundationModel: false,
+    trainedDatasets: ["materials_project", "qm9"],
   },
   {
     id: "cormorant",
@@ -4440,6 +4743,7 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "unknown",
     evidenceNotes: "arXiv 1906.04015 'Cormorant: Covariant Molecular Neural Networks' (NeurIPS 2019) by Anderson, Hy, Kondor confirms a rotationally covariant/SO(3)-equivariant network using Clebsch-Gordan tensor products for molecular potential-energy surfaces and DFT property prediction. Minor nuance: Tensor Field Networks (2018) actually predate Cormorant (2019), so the desc's 'predates ... the TFN' framing is slightly off, though Cormorant does predate NequIP. Abstract level.",
     isFoundationModel: false,
+    trainedDatasets: ["qm9", "md17"],
   },
   {
     id: "egnn",
@@ -4479,6 +4783,7 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "unknown",
     evidenceNotes: "arXiv 2102.09844 'E(n) Equivariant Graph Neural Networks' by Satorras, Hoogeboom, Welling confirms a simple equivariant architecture (rotation/translation/reflection/permutation) that avoids expensive higher-order representations and is applied to dynamical systems, graph autoencoders and molecular property prediction. Matches the description. Abstract level.",
     isFoundationModel: false,
+    trainedDatasets: ["qm9"],
   },
   {
     id: "nep_orig",
@@ -4558,6 +4863,11 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes: "Nature Communications 2022 paper by Takamoto et al. (Preferred Networks + ENEOS), titled 'Towards universal neural network potential for material discovery applicable to arbitrary combination of 45 elements'; PFP is the core model of the commercial Matlantis platform. Abstract/press-release level confirmation. ArchitectureFamily (TeaNet-based) is from general documentation, not directly quoted in the fetched snippets.",
     isFoundationModel: true,
     foundationModelEvidence: "Universal neural network potential applicable to arbitrary combinations of 45 elements across multiple materials domains; core technology of the Matlantis universal atomistic simulator (Nature Communications 2022).",
+    hostedUrl: "https://matlantis.com/en/product/about-pfp/",
+    levelsOfTheory: [
+      { theory: "PBE+U", variant: "Materials", datasets: [], source: "https://arxiv.org/html/2603.11063v1" },
+      { theory: "ωB97X-D", variant: "Molecules", datasets: [], source: "https://arxiv.org/html/2603.11063v1" },
+    ],
   },
   {
     id: "equiformer_v1",
@@ -4597,6 +4907,7 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "unknown",
     evidenceNotes: "arXiv 2206.11990 by Yi-Lun Liao and Tess E. Smidt (MIT), an ICLR 2023 Spotlight; introduces equivariant graph attention over irreps features with tensor products, benchmarked on QM9/MD17/OC20. Official repo atomicarchitects/equiformer confirmed. EquiformerV2 successor confirmed; a distinct 'Equiformer V3' could not be independently confirmed.",
     isFoundationModel: false,
+    trainedDatasets: ["qm9", "md17", "oc20"],
   },
   {
     id: "scn",
@@ -4637,6 +4948,7 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "domain_specific",
     evidenceNotes: "arXiv 2206.14331 (NeurIPS 2022), 'Spherical Channels for Modeling Atomic Interactions'; represents atom embeddings as spherical functions rotated by edge orientation, relaxing equivariance for accuracy, achieving SOTA on OC20 catalysis. Author list is Zitnick, Das, Kolluru, Lan, Shuaibi, Sriram, Ulissi, Wood (Meta FAIR/CMU) — the provided 'Goyal' is not an author. Provided numElements=56 (OC20 coverage) not confirmed at model level, set null.",
     isFoundationModel: false,
+    trainedDatasets: ["oc20"],
   },
   {
     id: "so3krates",
@@ -4676,6 +4988,7 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "unknown",
     evidenceNotes: "arXiv 2205.14276 (NeurIPS 2022) by Thorben Frank, Oliver Unke, Klaus-Robert Mueller; self-attention message-passing that uncouples geometric (spherical-harmonic) information from atomic features to enable equivariant attention across length scales. Official code in thorben-frank/mlff. SO3LR (JACS 2025) is a later pretrained model built on SO3krates, consistent with the desc.",
     isFoundationModel: false,
+    trainedDatasets: ["qm7x", "md17"],
   },
   {
     id: "visnet",
@@ -4715,6 +5028,7 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "unknown",
     evidenceNotes: "arXiv 2210.16518, later published in Nature Communications (s41467-023-43720-2), Microsoft Research; equivariant GNN using coupled vector-scalar (ViS) message passing, strong on QM9/MD17/rMD17/MD22 and PCQM4Mv2. ViSNet branch of microsoft/AI2BMD confirmed. Actual authors are Yusong Wang, Shaoning Li, ... Tong Wang, Tie-Yan Liu — the provided 'Zhao, Cui' attribution is inaccurate.",
     isFoundationModel: false,
+    trainedDatasets: ["qm9", "md17", "md22"],
   },
   {
     id: "dpa1",
@@ -4755,6 +5069,7 @@ export const INITIAL_NODES: AnyNode[] = [
     numElements: 56,
     evidenceNotes: "arXiv 2208.08236 by Duo Zhang, Hangrui Bi, Fu-Zhi Dai, Wanrun Jiang, Linfeng Zhang, Han Wang (DeepModeling); adds a gated attention layer to the Deep Potential descriptor and is pretrained on datasets spanning 56 elements for cross-domain transfer learning. Implemented in deepmd-kit. Framed as the first-gen attention Deep Potential and precursor to DPA-2; not itself marketed as a universal foundation model, so isFoundationModel=false.",
     isFoundationModel: false,
+    trainedDatasets: ["oc20"],
   },
   {
     id: "escn",
@@ -4795,6 +5110,7 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "domain_specific",
     evidenceNotes: "arXiv 2302.03655 (ICML 2023) by Saro Passaro and C. Lawrence Zitnick; reduces SO(3) tensor-product convolutions to SO(2) by aligning to the edge axis, cutting cost from O(L^6) to O(L^3), with SOTA on OC20/OC22. eSCN convolutions were adopted by EquiformerV2, consistent with the desc. Provided numElements=56 (OC20 coverage) not confirmed at model level, set null.",
     isFoundationModel: false,
+    trainedDatasets: ["oc20"],
   },
   {
     id: "mace_off",
@@ -4835,6 +5151,10 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "domain_specific",
     evidenceNotes: "arXiv 2312.15211 'MACE-OFF: Transferable Short Range Machine Learning Force Fields for Organic Molecules' by Kovacs, Moore, Browning, Batatia, Horton et al.; transferable MACE force field for organic molecules trained on SPICE quantum-chemistry data. Official models at ACEsuit/mace-off (MACE-OFF23, released in small/medium/large sizes). Covers the 10 SPICE organic elements (H,C,N,O,F,P,S,Cl,Br,I); a transferable organic/biomolecular potential but not a broad universal/materials foundation model.",
     isFoundationModel: false,
+    trainedDatasets: ["spice", "off23"],
+    levelsOfTheory: [
+      { theory: "ωB97M-D3(BJ)", variant: "OFF23 and OFF24", details: "def2-TZVPPD. OFF24 adds SPICE 2 configurations.", source: "https://arxiv.org/abs/2312.15211", datasets: ["off23", "spice"] },
+    ],
   },
   {
     id: "gnome",
@@ -4875,6 +5195,10 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "universal_foundation",
     evidenceNotes: "Confirmed via the Nature 2023 paper 'Scaling deep learning for materials discovery' (s41586-023-06735-9) and the DeepMind blog: GNoME is a graph-network model that discovered 2.2M crystals (~380k stable) via active-learning-coupled DFT, spanning inorganic chemistry across the periodic table. It is primarily a graph-network energy/stability predictor for materials discovery rather than an explicitly labelled foundation MLIP, hence isFoundationModel left 'unknown'. No source snippet explicitly stated the 89-element count, so numElements set null.",
     isFoundationModel: "unknown",
+    trainedDatasets: ["materials_project"],
+    levelsOfTheory: [
+      { theory: "PBE", source: "https://www.nature.com/articles/s41586-023-06735-9", datasets: ["materials_project"], details: "PAW-PBE for discovery" },
+    ],
   },
   {
     id: "mace_mp0",
@@ -4923,6 +5247,11 @@ export const INITIAL_NODES: AnyNode[] = [
     verifiedBy: "llm_assisted",
     evidenceNotes:
       "2026-06-11 audit: foundation status and training data source-checked. Benchmark/capability tiers still pending review.",
+    trainedDatasets: ["mptrj"],
+    levelsOfTheory: [
+      { theory: "PBE", source: "https://github.com/materialsproject/public-docs/blob/main/services/ml-and-ai-applications/mptrj.md", datasets: ["mptrj"] },
+      { theory: "PBE+U", details: "Selected oxides and fluorides", source: "https://github.com/materialsproject/public-docs/blob/main/services/ml-and-ai-applications/mptrj.md", datasets: ["mptrj"] },
+    ],
   },
   {
     id: "mpnice",
@@ -4973,8 +5302,7 @@ export const INITIAL_NODES: AnyNode[] = [
     author: "Chen & Dral (Xiamen University)",
     x: 4300,
     y: 750,
-    desc:
-      "First-ever universal interatomic potential that simultaneously learns and predicts at multiple quantum-chemical levels of theory through a multi-fidelity AIO-ANI training strategy. Combines low- and high-level reference data (semiempirical, DFT, and coupled cluster) into a single network so the same model can deliver predictions across QC levels of organic chemistry with accuracy comparable to GFN2-xTB and double-zeta DFT, while being orders of magnitude faster. Released as part of the MLatom ecosystem with model weights and code in the dralgroup/aio-ani repository; the immediate predecessor to OMNI-P2x for excited states.",
+    desc: "Multi-fidelity AIO-ANI potential for organic molecules with ωB97X and approximate coupled-cluster reference levels. Dispersion is restored at inference.",
     githubUrl: "https://github.com/dralgroup/aio-ani",
     paperUrl: "https://doi.org/10.1021/acs.jctc.5c00858",
     isNew: true,
@@ -4985,7 +5313,7 @@ export const INITIAL_NODES: AnyNode[] = [
     license: "MIT",
     maintenance: "active",
     lastReviewed: "2026-05-13",
-    trainingData: ["ANI-1ccx", "ANI-1x", "GFN2-xTB reference data"],
+    trainingData: ["ANI-1x", "ANI-1ccx"],
     tags: ["multi-fidelity", "universal", "ANI family", "AIO-ANI"],
     supportsCharges: false,
     supportsSpins: false,
@@ -4995,15 +5323,20 @@ export const INITIAL_NODES: AnyNode[] = [
     usesAttention: false,
     longRange: false,
     numElements: 4,
-    verificationStatus: "verified",
+    verificationStatus: "partially_verified",
     verifiedSources: ["https://pubs.acs.org/doi/10.1021/acs.jctc.5c00858", "https://github.com/dralgroup/aio-ani", "https://chemrxiv.org/engage/chemrxiv/article-details/68076b70e561f77ed44078bf"],
-    lastVerifiedDate: "2026-07-07",
+    lastVerifiedDate: "2026-12-17",
     verifiedBy: "llm_assisted",
     entityType: "trained_model",
     architectureFamily: "ANI / Behler-Parrinello (AIO-ANI)",
     trainingScope: "domain_specific",
     evidenceNotes: "Confirmed via the JCTC 2025 paper (10.1021/acs.jctc.5c00858) and ChemRxiv article by Yuxinxin Chen and Pavlo O. Dral: OMNI-P1 is a universal interatomic potential that simultaneously learns across quantum-chemical levels via an all-in-one (AIO-ANI) multi-fidelity strategy, with organic-molecule accuracy comparable to GFN2-xTB and double-zeta DFT. Weights/code confirmed in the dralgroup/aio-ani GitHub repo (now integrated into MLatom). 'Universal' refers to QC levels, not broad element coverage (organic chemistry); exact element count not stated in retrieved sources so numElements set null (likely small, ANI-lineage HCNO). isFoundationModel 'false' (organic-only, few elements).",
     isFoundationModel: false,
+    trainedDatasets: ["ani1ccx", "ani1x"],
+    levelsOfTheory: [
+      { theory: "ωB97X", variant: "DFT", details: "def2-TZVPP with an explicit D4 correction at inference.", source: "https://doi.org/10.26434/chemrxiv-2024-ng3ws-v2", datasets: ["ani1x"] },
+      { theory: "CCSD(T)", variant: "Coupled cluster", details: "CCSD(T)*/CBS approximation with D4 removed for training and restored at inference.", source: "https://doi.org/10.26434/chemrxiv-2024-ng3ws-v2", datasets: ["ani1ccx"] },
+    ],
   },
   {
     id: "geodite",
@@ -5044,6 +5377,11 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "universal_foundation",
     evidenceNotes: "Confirmed via arXiv 2601.15492 ('Equivariant Interatomic Potentials without Tensor Products') and the ibm-research/materials.geodite Hugging Face model page. Geodite replaces Clebsch-Gordan tensor products with cheaper geometric operations while keeping E(3) equivariance and adds physical priors (ZBL repulsion, smooth attenuation); Geodite-MP is the MP-trained foundation variant. Element count not explicitly stated in retrieved snippets (MP-based, typically ~89) so numElements set null. Abstract level.",
     isFoundationModel: "unknown",
+    trainedDatasets: ["mptrj"],
+    levelsOfTheory: [
+      { theory: "PBE", variant: "Geodite-MP", datasets: ["mptrj"], source: "https://arxiv.org/abs/2601.15492" },
+      { theory: "PBE+U", details: "For selected chemistries", variant: "Geodite-MP", datasets: ["mptrj"], source: "https://arxiv.org/abs/2601.15492" },
+    ],
   },
   {
     id: "lorem",
@@ -5125,6 +5463,7 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "unknown",
     evidenceNotes: "Confirmed via arXiv 2508.16086 and Chemical Science (RSC) 2026 DOI 10.1039/d5sc07248d by Yaolong Zhang and Hua Guo (University of New Mexico), plus the zhangylch/NEMP GitHub repo. NEMP reformulates equivariant message passing from edges to nodes (single tensor product between central node and a virtual summed neighbour node), giving 1-2 orders of magnitude reduction in memory/compute vs edge-equivariant baselines while matching accuracy across molecules, extended systems, and universal benchmarks. Architecture entry; numElements null. Abstract level.",
     isFoundationModel: false,
+    trainedDatasets: ["md17", "md22"],
   },
   {
     id: "mace4ir",
@@ -5165,6 +5504,10 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes: "Confirmed via arXiv 2508.19118 (v1 'MACE4IR: A foundation model for molecular infrared spectroscopy'; v2 'MACE4IRmol: An uncertainty-aware foundation model...') and the Hugging Face paper page. Built on MACE E(3)-equivariant message passing with parallel networks for energies/forces and dipoles; MACE4IRmol wraps an ensemble for uncertainty quantification and delivers NQE-aware IR spectra. ~80 elements confirmed by source. Property-specialised (IR) but broad chemistry, hence isFoundationModel 'true'. Abstract level.",
     isFoundationModel: true,
     foundationModelEvidence: "Explicitly titled 'MACE4IR: A foundation model for molecular infrared spectroscopy'; trained on ~16M molecular geometries with DFT energies, forces and dipoles from the QCML dataset spanning ~80 elements across organic molecules, inorganic species, and metal complexes.",
+    trainedDatasets: ["qcml"],
+    levelsOfTheory: [
+      { theory: "PBE0", source: "https://arxiv.org/pdf/2508.19118", datasets: ["qcml"], details: "FHI-aims tier 2, tight grids. Separate variants include MBD or D4 dispersion corrections." },
+    ],
   },
   {
     id: "mattersim_mt",
@@ -5207,6 +5550,10 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes: "arXiv abstract (2605.07927), the microsoft/mattersim GitHub model card, and the Microsoft Research blog confirm MatterSim-MT is a multi-task foundation model that predicts energies/forces/stress plus Bader charges, magnetic moments, Born effective charges and dielectric matrices across 89 elements (abstract/model-card level).",
     isFoundationModel: true,
     foundationModelEvidence: "Described as a multi-task foundation model pretrained on 35M+ first-principles-labelled structures spanning 89 elements, temperatures up to 5000 K and pressures up to 1000 GPa.",
+    levelsOfTheory: [
+      { theory: "PBE", variant: "Pretraining", datasets: [], source: "https://arxiv.org/abs/2605.07927" },
+      { theory: "revPBE0-D3", variant: "Liquid water fine-tune", datasets: [], source: "https://arxiv.org/abs/2605.07927" },
+    ],
   },
 
   // ---------------------------------------------------------------------------
@@ -5335,6 +5682,9 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "domain_specific",
     evidenceNotes: "npj Computational Materials article (DOI 10.1038/s41524-025-01809-w) and the MingjieWen GitHub repo confirm EMFF-2025 is a general DeePMD-kit neural-network potential for C/H/N/O energetic materials built with a transfer-learning workflow, released as EMFF-2025_V1.0.pb for LAMMPS+DeepMD with ~30x GPU speedup (Beijing Institute of Technology). (abstract/README level)",
     isFoundationModel: false,
+    levelsOfTheory: [
+      { theory: "PBE-D3", source: "https://www.nature.com/articles/s41524-025-01809-w", datasets: [], details: "DZVP-MOLOPT in CP2K" },
+    ],
   },
   {
     id: "nep_cg",
@@ -5420,6 +5770,11 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes: "Nature Communications article (DOI 10.1038/s41467-025-65496-3), arXiv 2410.13820, and the reaxnet/reaxnet GitHub repo confirm ReaxNet is a foundation MLP combining polarizable charge-equilibration long-range electrostatics with an e3nn-jax equivariant MPNN, trained up to Pu and distributed as a JAX/JAX-MD implementation. (abstract/README level)",
     isFoundationModel: true,
     foundationModelEvidence: "Described as a foundation machine learning potential trained across the periodic table up to Pu (element 94), integrating polarizable long-range electrostatics (PQEq) with an E(3)-equivariant message-passing GNN.",
+    trainedDatasets: ["mptrj"],
+    levelsOfTheory: [
+      { theory: "PBE", source: "https://pmc.ncbi.nlm.nih.gov/articles/PMC12647596/", datasets: ["mptrj"], details: "MPtrj excluding Yb" },
+      { theory: "PBE+U", source: "https://pmc.ncbi.nlm.nih.gov/articles/PMC12647596/", datasets: ["mptrj"], details: "MPtrj excluding Yb" },
+    ],
   },
 
   // ---------------------------------------------------------------------------
@@ -5465,6 +5820,9 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "domain_specific",
     evidenceNotes: "npj Computational Materials article (DOI 10.1038/s41524-026-02072-3) confirms a domain-specific MLP for metallic materials spanning 53 elements (energy MAE ~12 meV/atom, force MAE ~144 meV/A), validated on Ti-Nb negative thermal expansion, the Elinvar effect in Co25Ni25(TiZrHf)50, NbTaMoW, and precipitation pathways. Architecture reported as DeePMD/Deep-Potential via search snippet, not fully confirmed from primary text.",
     isFoundationModel: false,
+    levelsOfTheory: [
+      { theory: "PBE", source: "https://www.nature.com/articles/s41524-026-02072-3", datasets: [], details: "VASP, PAW, 650 eV cutoff" },
+    ],
   },
   {
     id: "md_et",
@@ -5503,6 +5861,10 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "multi_domain",
     evidenceNotes: "arXiv 2503.01431 (\"How simple can you go? An off-the-shelf transformer approach to molecular dynamics\") and the Journal of Chemical Physics version (164, 094308, 2026; DOI 10.1063/5.0295035) confirm MD-ET is a minimally-adapted off-the-shelf Edge Transformer with neither built-in equivariance nor energy conservation, pretrained on ~30M QCML structures then fine-tuned, reaching SOTA on several MD benchmarks. (abstract level)",
     isFoundationModel: false,
+    trainedDatasets: ["qcml"],
+    levelsOfTheory: [
+      { theory: "PBE0", source: "https://doi.org/10.1063/5.0295035", datasets: ["qcml"], details: "With dispersion corrections", variant: "QCML pretraining" },
+    ],
   },
 
   // ---------------------------------------------------------------------------
@@ -5554,6 +5916,14 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "universal_foundation",
     isFoundationModel: true,
     foundationModelEvidence: "Ensemble of universal machine-learning interatomic potentials (uMLIPs / 'universal DFT approximators') built on the PET backbone, aiming at a universal approximation of the interatomic potential.",
+    trainedDatasets: ["matpes", "mad", "omat24"],
+    levelsOfTheory: [
+      { theory: "PBE", variant: "Ensemble component", datasets: ["matpes"], source: "https://arxiv.org/abs/2604.24607" },
+      { theory: "PBEsol", variant: "Ensemble component", datasets: ["mad"], source: "https://arxiv.org/abs/2604.24607" },
+      { theory: "PBE+U", variant: "Ensemble component", datasets: ["omat24"], source: "https://arxiv.org/abs/2604.24607" },
+      { theory: "r²SCAN", variant: "Ensemble component", datasets: ["matpes"], source: "https://arxiv.org/abs/2604.24607" },
+      { theory: "r²SCAN-D3", variant: "Ensemble component", datasets: [], source: "https://arxiv.org/abs/2604.24607" },
+    ],
   },
   {
     id: "esen_moe",
@@ -5597,6 +5967,9 @@ export const INITIAL_NODES: AnyNode[] = [
     architectureFamily: "eSEN / equivariant GNN (e3nn-style)",
     trainingScope: "domain_specific",
     isFoundationModel: false,
+    levelsOfTheory: [
+      { theory: "ωB97M-V", details: "def2-TZVPD reference data", datasets: ["omol25"], source: "https://arxiv.org/abs/2605.22698" },
+    ],
   },
   {
     id: "t_painn",
@@ -5635,6 +6008,11 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "domain_specific",
     evidenceNotes: "arXiv 2603.24752 'Autotuning T-PaiNN: Enabling Data-Efficient GNN Interatomic Potential Development via Classical-to-Quantum Transfer Learning' by Pelletier, Bhat, Rivera, Wilson, Muhich (ASU; author list matches). Confirms a transfer-learning recipe: pretrain a PaiNN backbone on large classical-force-field data, then fine-tune ('autotune') on a small DFT set; demonstrated on QM9 and liquid water for large data-efficiency gains. Abstract/snippet level.",
     isFoundationModel: false,
+    trainedDatasets: ["qm9"],
+    levelsOfTheory: [
+      { theory: "B3LYP", source: "https://arxiv.org/pdf/2603.24752", datasets: ["qm9"], details: "6-31G(2df,p) after UFF pretraining", variant: "Molecular energies" },
+      { theory: "SCAN", source: "https://arxiv.org/pdf/2603.24752", datasets: [], details: "VASP reference after flexible TIP3P pretraining", variant: "Liquid water" },
+    ],
   },
   {
     id: "csp_mace_angstrom",
@@ -5674,6 +6052,10 @@ export const INITIAL_NODES: AnyNode[] = [
     trainingScope: "domain_specific",
     evidenceNotes: "arXiv 2605.28905 'DFT Accuracy on Crystal Structure Prediction with Machine Learning Interatomic Potentials' (AstraZeneca / Csanyi et al.). Confirms the composite CSP potential: intramolecular term from MACE-POLAR trained on OMol25; intermolecular term = MACE-POLAR contribution + XDM-style dispersion + a learned delta-model reproducing B86bPBE-XDM intermolecular energies; comparable to PBE-DFT-with-Neumann-Perrin on the 19-compound AstraZeneca CSP set and approaching B86bPBE-XDM on blind-test compounds. Abstract/snippet level.",
     isFoundationModel: false,
+    levelsOfTheory: [
+      { theory: "B86bPBE-XDM", variant: "Intermolecular", datasets: [], source: "https://arxiv.org/abs/2605.28905" },
+      { theory: "ωB97M-V", variant: "Intramolecular MACE-POLAR-1", datasets: ["omol25"], source: "https://arxiv.org/abs/2605.28905" },
+    ],
   },
 
   // ---------------------------------------------------------------------------
@@ -5722,6 +6104,10 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes: "arXiv 2606.02419 'DPA4: Pushing the Accuracy-Cost Frontier of Interatomic Potentials with EMFA SO(2) Convolution' confirms: SE(3)-equivariant EMFA (Edge-conditioned Multi-Focus Attention) SO(2) convolution, Lebedev-grid projection preserving SO(3)-equivariance, DPA4-Air (2.76M params) beating the 30.1M eSEN-30M-MP baseline (10.9x fewer params, 42.9x less compute), and DPA4-Pro topping the compliant Matbench Discovery CPS leaderboard. Part of the DeepModeling/deepmd-kit ecosystem. numElements=89 reflects the standard MPtrj / Matbench-Discovery element coverage for MP-trained foundation models rather than a directly quoted figure.",
     isFoundationModel: true,
     foundationModelEvidence: "SE(3)-equivariant foundation-MLIP on Matbench Discovery; DPA4-Pro attains the best Combined Performance Score on the compliant leaderboard, and DPA4-Air exceeds the 30.1M eSEN-30M-MP baseline at far lower cost.",
+    trainedDatasets: ["mptrj"],
+    levelsOfTheory: [
+      { theory: "PBE", details: "Materials training labels", datasets: ["mptrj"], source: "https://arxiv.org/abs/2606.02419" },
+    ],
   },
   {
     id: "tece",
@@ -5779,6 +6165,10 @@ export const INITIAL_NODES: AnyNode[] = [
     hasFoundationVariant: true,
     accuracyTier: "state_of_the_art",
     benchmarkContext: "Matbench Discovery (inorganic materials stability / thermodynamic-property prediction).",
+    levelsOfTheory: [
+      { theory: "PBE", details: "Materials training labels", datasets: ["omat24", "mptrj", "salex"], source: "https://arxiv.org/abs/2607.10664" },
+      { theory: "PBE+U", details: "Selected compounds in the reference data", datasets: ["omat24", "mptrj"], source: "https://arxiv.org/abs/2607.10664" },
+    ],
   },
   {
     id: "equifilm",
@@ -5916,6 +6306,10 @@ export const INITIAL_NODES: AnyNode[] = [
       "Accuracy-throughput frontier across OMat24/MatPES/OMol25 chemistry, compared against MACE-Omat and the fastest existing universal MLIPs.",
     evidenceNotes:
       "2026-08-24 auto-update: arXiv ID 2608.19041 ('Universal Machine-learning Molecular Dynamics at the Speed of Empirical Potentials', submitted 2026-08-19), title, authors (Tiancheng Li, Jianming Xue, Linfeng Zhang, Duo Zhang, Han Wang) and model name DPA4C corroborated across multiple independent web-search passes. The public DeePMD-kit v3.2.0 release notes (github.com/deepmodeling/deepmd-kit/releases/tag/v3.2.0, published 2026-08-19) confirm DPA4C as a 'compact, strictly local and compressible model optimized for high-throughput and large-scale molecular dynamics, with graph-native execution, fused CUDA inference, native-spin support, and charge/multiplicity conditioning.' Direct arXiv/ar5iv/HF fetch was blocked by network egress policy, so quantitative accuracy/throughput figures come from search-surfaced abstract text rather than the full paper. numElements/exact element count left unset pending confirmation; usesAttention/longRange left unset to avoid guessing whether the compressed variant retains DPA4's EMFA attention.",
+    levelsOfTheory: [
+      { theory: "r²SCAN", variant: "MatPES fine-tune", datasets: ["matpes"], source: "https://arxiv.org/abs/2608.19041" },
+      { theory: "ωB97M-V", details: "def2-TZVPD", datasets: ["omol25"], source: "https://arxiv.org/abs/2608.19041" },
+    ],
   },
   {
     id: "ilmlip",
@@ -5974,6 +6368,11 @@ export const INITIAL_NODES: AnyNode[] = [
     verifiedBy: "llm_assisted",
     evidenceNotes:
       "2026-12-04 auto-update: arXiv ID 2611.33538 ('ILMlip: fast and universal machine-learning interatomic potentials', Jonas Hänseroth & Christian Dreßler, cond-mat.mtrl-sci, submitted 2026-11-24), the six-size family (1.4e5-2.8e7 params, F1 0.75-0.91 on Matbench Discovery), the speed claims (~10^3x faster than MACE-medium, ~5x faster than NEP89/DPA-4.1C) and the training-dataset list (OMat24, sAlex, MPtrj, MatPES PBE/r2SCAN, OMol25, SOLID-ACID-0) were corroborated across multiple web-search passes and the public github.com/jhaens/ilmlip README (repo confirmed to exist, with CPP/JAX/LAMMPS/i-PI interfaces and fine-tuning tools). Direct arXiv/mirror fetch blocked by network egress policy, so the full paper was not read. Architecture confirmed from the public source code (ilmlip/model.py, shallow clone 2026-12-04): class ILMlip is 'Descriptor and one MLP', where the descriptor builds real spherical harmonics (default lmax=3) and carries equivariant features (lmax_feat=1) through n_layers=2 message layers with ACE-style products (product_order=3), then reads out the invariants of every layer into a per-element MLP; the bond sums/products are fused as cuEquivariance segmented polynomials. Hence category Equivariant / equivariance constrained / architecture gnn. This supersedes the 'Invariant' classification proposed in the unmerged PR #108; PRs #105-#108 proposed the same model and are superseded by this entry. The model code also exposes an explicit charge_spin conditioning option. SOLID-ACID-0 omitted from trainedDatasets (not yet in the dataset registry). supportsCharges/supportsSpins recorded true for the molecular (OMol25) variants per the README; numElements left unset.",
+    levelsOfTheory: [
+      { theory: "r²SCAN", datasets: ["matpes"], source: "https://arxiv.org/abs/2611.33538" },
+      { theory: "PBE", datasets: ["matpes", "mptrj", "omat24", "salex"], source: "https://arxiv.org/abs/2611.33538" },
+      { theory: "ωB97M-V", details: "def2-TZVPD reference data", datasets: ["omol25"], source: "https://arxiv.org/abs/2611.33538" },
+    ],
   },
   {
     id: "penne",
@@ -6017,6 +6416,11 @@ export const INITIAL_NODES: AnyNode[] = [
     verifiedBy: "llm_assisted",
     evidenceNotes:
       "2026-12-04 auto-update: arXiv ID 2612.04288 ('PENNe: Enabling Quantum-Mechanical Accuracy at Biomolecular Scale', submitted 2026-12-02) and its authorship by D. E. Shaw Research (Sebastian Dick, Peter Skopp, Alexander G. Donchev, Michael Bergdorf, ... David E. Shaw; announced on the DESRES X/Twitter account) were corroborated across multiple independent web-search passes. The architecture (E(3)-equivariant short-range message-passing network augmented with explicit Coulomb electrostatics, Drude-oscillator polarization, dispersion and MBD terms), the ~0.26 kcal/mol interaction-energy MAE (0.37 kcal/mol for the PENNe-nonpol ablation), the charged-species support and the ~100k-atom single-GPU scaling were all surfaced from abstract/search text; direct arXiv/mirror fetch blocked by network egress policy, so the full paper was not read. No public code repository was found (D. E. Shaw Research typically does not release code), so githubUrl is intentionally omitted and paperUrl (arXiv) is the sole link, per 'verify or skip / do not hallucinate links'. elementsCovered left as a conservative descriptor (the exact element set was not confirmed; DESRES noncovalent datasets such as DES370/DES5M span H, He, Li, C-Mg, P, S, Cl, Ar, K, Ca, Br, Kr, I, Xe, but PENNe's own coverage was not stated); supportsSpins left null (not described); numElements left unset.",
+    levelsOfTheory: [
+      { theory: "ωB97M-V", details: "Monomer deformation energies, def2-TZVPPD", datasets: [], source: "https://arxiv.org/abs/2612.04288" },
+      { theory: "CCSD(T)", details: "Two-body terms mix canonical CCSD(T), PNO-LCCSD(T*)-F12b and ML-corrected MP2.", datasets: [], source: "https://arxiv.org/abs/2612.04288" },
+      { theory: "MP2", details: "Nonadditive many-body terms use aug-cc-pVDZ with a CFDM dispersion correction.", datasets: [], source: "https://arxiv.org/abs/2612.04288" },
+    ],
   },
   {
     id: "sevennet_polar",
@@ -6086,7 +6490,7 @@ export const INITIAL_NODES: AnyNode[] = [
     architecture: "gnn",
     usesAttention: false,
     longRange: true,
-    trainedDatasets: ["mptrj","spice","md17","md22"],
+    trainedDatasets: ["mptrj", "spice", "rmd17", "md22"],
     entityType: "architecture",
     architectureFamily: "ECENet",
     isFoundationModel: "unknown",
@@ -6169,6 +6573,9 @@ export const INITIAL_NODES: AnyNode[] = [
     accuracyEvidence: "Developer-reported (arXiv 2610.06409 abstract): the 5.6M-parameter FlashCart model reportedly attains lower energy and force errors than the 189M-parameter transformer baseline on SPICE-MACE-OFF. No independent benchmark assessed.",
     trainedDatasets: ["spice"],
     evidenceNotes: "2026-10-14 auto-update: arXiv ID 2610.06409 ('FlashCart: Fast Cartesian Tensor Products for Equivariant Interatomic Potentials', submitted 2026-10-05, cs.LG; authors Viktor Zaverkin, Payman Goodarzi, Sergey V. Sukhomlinov, Davit Hovhannisyan, Roland Aydin, Martin H. Müser, Mathias Niepert) and the public repo github.com/inm-leibniz/flashcart (created 2026-10-05, README read directly via raw.githubusercontent.com) confirm an equivariant interatomic potential whose Cartesian tensor products are derived symbolically and run as generated Triton kernels, with a PyPI package (flashcart v0.1.0). Builds on Zaverkin et al. 2024 irreducible Cartesian-tensor message passing (arXiv 2405.14253). Direct arXiv PDF / HuggingFace fetch was egress-blocked, so quantitative speed/accuracy figures come from search-surfaced abstract text. supportsCharges/supportsSpins left null (SPICE-MACE-OFF is neutral closed-shell organics; no charge/spin conditioning described). numElements/elementsCovered reflect the MACE-OFF element set of the SPICE-MACE-OFF benchmark. 2026-12-04 consolidation: carried over from unmerged auto-update PR #93 into the catch-up PR; canvas coordinates reassigned to a free slot, desc trimmed to <=280 chars.",
+    levelsOfTheory: [
+      { theory: "ωB97M-D3(BJ)", details: "SPICE-MACE-OFF training split, def2-TZVPPD", variant: "Molecular models", datasets: ["spice"], source: "https://arxiv.org/abs/2312.15211" },
+    ],
   },
   {
     id: "nemora",
@@ -6240,12 +6647,15 @@ export const INITIAL_NODES: AnyNode[] = [
     accuracyEvidence: "arXiv:2610.14891 abstract reports Tuga-FF reaching the lowest ambient-pressure energy error in the WBM-MatPES benchmark (~13.6 meV/atom) and ~21 meV/atom at 150 GPa; corroborated across independent web-search passes.",
     datasetEvidence: "Trained on Materials Project relaxations (v1-mp checkpoint) and MatPES (v1-matpes-3d / v1-matpes-all checkpoints); WBM-MatPES (~182k structures recomputed with MatPES settings, test sets at six pressures up to 150 GPa) is the released evaluation benchmark (arXiv:2610.14891).",
     licenseEvidence: "MIT license declared in the ppdebreuck/tuga-ff GitHub repository.",
-    trainedDatasets: ["matpes"],
+    trainedDatasets: ["matpes", "materials_project"],
     verificationStatus: "partially_verified",
     verifiedSources: ["https://arxiv.org/abs/2610.14891","https://github.com/ppdebreuck/tuga-ff"],
     lastVerifiedDate: "2026-10-26",
     verifiedBy: "llm_assisted",
     evidenceNotes: "2026-10-26 auto-update: arXiv ID 2610.14891 ('Pressure-transferable universal machine-learning potentials: the WBM-MatPES benchmark and Tuga-FF', De Breuck, da Silva, Loew, Botti, Marques), title, abstract (graph-transformer backbone + Taylor energy head, conservative E/F/stress, ambient ~13.6 meV/atom and ~21 meV/atom at 150 GPa, WBM-MatPES benchmark of ~182k structures) and the public repo github.com/ppdebreuck/tuga-ff (MIT, ASE TugaFFCalculator, checkpoints v1-mp/v1-matpes-3d/v1-matpes-all) corroborated across independent web-search passes and a README fetch; direct arXiv fetch blocked by network egress policy, so full text was not read. supportsCharges/supportsSpins left null (not documented); elementsCovered left as MP/MatPES coverage since no explicit element list was confirmed. 2026-12-04 consolidation: carried over from unmerged auto-update PR #95 into the catch-up PR; canvas coordinates reassigned to a free slot.",
+    levelsOfTheory: [
+      { theory: "PBE", details: "MatPES-PBE settings", variant: "Tuga-FF-v1-all", datasets: ["matpes"], source: "https://arxiv.org/abs/2610.14891" },
+    ],
   },
   {
     id: "anysolv",
@@ -6283,6 +6693,10 @@ export const INITIAL_NODES: AnyNode[] = [
     lastVerifiedDate: "2026-10-29",
     verifiedBy: "llm_assisted",
     evidenceNotes: "2026-10-29 auto-update: arXiv ID 2610.17226 ('Solvating machine-learning interatomic potentials for solution-phase chemistry', submitted 2026-10-12) and authors Anton Z. Ni & Joonho Lee corroborated across multiple web-search passes; the public repo github.com/Ant-on-knee/anysolv (MIT-licensed inference code) was fetched and its README read. AnySolv (formerly AniSolv) predicts a solvation energy correction ΔE (eV) and force correction ΔF (eV/Å) added to a gas-phase potential (vacuum returns exactly zero). Two checkpoints ship: `model_moe`, a 64-expert MoE eSCNMDMoeBackbone (~291M params) initialised from Meta's UMA uma-s-1p2 and distributed on Hugging Face under the FAIR Chemistry License v1, and `model_compact`, a dense GNN (~6.4M params) trained from scratch and bundled in-repo under MIT. Both use a per-system solvent embedding + output gate. Trained/validated on 36 solvents; all 179 Minnesota Solvent Descriptor Database solvents supported via continuous descriptors. supportsCharges/supportsSpins left null: training covered charged and open-shell solutes but the README/abstract do not document charge/spin conditioning as model inputs for the solvation correction. elementsCovered not enumerated in the repo. Direct arXiv fetch blocked by network egress policy, so quantitative benchmark figures were not read from the full paper. 2026-12-04 consolidation: carried over from unmerged auto-update PR #96 into the catch-up PR; canvas coordinates reassigned to a free slot.",
+    trainedDatasets: ["omol25"],
+    levelsOfTheory: [
+      { theory: "ωB97M-V", details: "SMD solvation corrections, def2-TZVPD. OMol25 supplies geometries.", datasets: ["omol25"], source: "https://arxiv.org/abs/2610.17226" },
+    ],
   },
   {
     id: "dpa4c_lr",
@@ -6359,6 +6773,9 @@ export const INITIAL_NODES: AnyNode[] = [
     chargeSpinEvidence: "The arXiv:2610.37606 abstract states AMARO v2.0 uses TensorNet2 with neural charge-equilibration blocks for total-charge conditioning; no electronic-spin conditioning is described, so supportsSpins is set false.",
     evidenceNotes: "2026-10-30 auto-update: arXiv:2610.37606 'A unified coarse-grained neural network potential for the dynamics of biomolecular complexes' (Mirarchi, Farr, Perez, De Fabritiis, submitted 2026-10-27) corroborated across multiple web-search passes, with code at github.com/compsciencelab/amaro and weights at huggingface.co/compsciencelab/AMARO2. Described as a coarse-grained all-heavy-atom implicit-solvent NNP built on TensorNet2 (~236k params, vs ~576k for AMARO v1.0), trained sequentially on QM small-molecule, protein, and protein–ligand complex data; retains most ligand poses across 262 complexes spanning 11 targets. Direct arXiv/HF fetch blocked by network egress policy, so figures come from search-surfaced abstract/model-card text; exact element list and license left unset pending confirmation (HF notes checkpoints still on the way). 2026-12-04 consolidation: carried over from unmerged auto-update PR #97, #99 into the catch-up PR; canvas coordinates reassigned to a free slot, desc trimmed to <=280 chars, verifiedSources unioned across the duplicate PRs.",
     isFoundationModel: false,
+    levelsOfTheory: [
+      { theory: "ωB97M-V", details: "def2-TZVPPD for the small-molecule training stage. Subsequent stages use protein and complex force data.", datasets: [], source: "https://arxiv.org/abs/2610.37606" },
+    ],
   },
   {
     id: "prophet",
@@ -6398,6 +6815,10 @@ export const INITIAL_NODES: AnyNode[] = [
     lastVerifiedDate: "2026-11-02",
     verifiedBy: "llm_assisted",
     evidenceNotes: "2026-11-02 auto-update: Prophet verified by direct fetch of the public GitHub repo (github.com/kairosmaterial/prophet, Kairos Materials), cross-referenced with the NabKh/best-of-mlips listing (repo flagged a recently-added research preview, updated ~2026-10-02). Atomistic foundation-model family predicting energy/forces/stress, built on Multi-Cutoff Spectral Decomposition (MCSD), E(3)-equivariant with a C²-smooth energy surface (OAME-MBD checkpoint: 62.3M params, 10 layers, lmax=4, cutoffs 3/7 Å); pretrained on OMat24 + ELEMENTA, fine-tuned on MPtrj + sAlex; Prophet-Mag adds explicit local-magnetic-moment conditioning. Code MIT, weights CC-BY-4.0; research-preview release, version 1.0.1. The paperUrl points at the technical report linked from the repo (kairosmaterials.com/papers/Prophet.pdf); that host and huggingface.co/arxiv.org are egress-blocked in this session, so neither the report nor a model card was independently fetched and no arXiv ID/DOI was found. Explicit element list not stated in the repo (OMat24 pretraining implies ~89 elements); ELEMENTA is not yet in the dataset registry, so only omat24/mptrj/salex are linked via trainedDatasets. Speed/accuracy tiers left unset pending a readable source. 2026-12-04 consolidation: carried over from unmerged auto-update PR #98 into the catch-up PR; canvas coordinates reassigned to a free slot.",
+    levelsOfTheory: [
+      { theory: "PBE", details: "Materials training labels", datasets: ["omat24", "mptrj", "salex"], source: "https://kairosmaterials.com/papers/Prophet.pdf" },
+      { theory: "PBE+U", details: "Selected compounds in the reference data", datasets: ["omat24", "mptrj"], source: "https://kairosmaterials.com/papers/Prophet.pdf" },
+    ],
   },
   {
     id: "facto",
@@ -6443,6 +6864,10 @@ export const INITIAL_NODES: AnyNode[] = [
     lastVerifiedDate: "2026-11-14",
     verifiedBy: "llm_assisted",
     evidenceNotes: "2026-11-14 auto-update: arXiv ID 2611.03276 ('FACTO: fast atom-centered tensor operator for accurate and efficient foundational machine-learned interatomic potentials', submitted 2026-11-02), title, abstract and author list (Siyuan Liu, Chang Han, Sheng Gong, Yanping Yang, Tianze Zheng, Yu Xia, Kuang Yu, Shenzhen Xu, Wen Yan; recorded as 'Liu et al.') corroborated across multiple independent web-search passes. Direct fetch of arXiv / Hugging Face / Matbench Discovery blocked by network egress policy, so the full paper was not read. No public code repository found at review time (searched GitHub for a FACTO potential repo under the authors / ByteDance Seed / DeepModeling; the github.com/meta-pytorch/FACTO and bdemirb/FACTO hits are an unrelated PyTorch operator-testing framework) — paperUrl only, githubUrl absent. Affiliation (probable ByteDance Seed, from the author list) not confirmed in-session, so author recorded as 'Liu et al.'. elementsCovered / numElements (~89) and trainedDatasets inferred from the 'FACTO-OAM' OAM training mix, not directly confirmed; accuracy/speed tiers are author-reported abstract claims; frameworks/license left unset pending confirmation. 2026-12-04 consolidation: carried over from unmerged auto-update PR #100, #103 into the catch-up PR; canvas coordinates reassigned to a free slot, desc trimmed to <=280 chars, verifiedSources unioned across the duplicate PRs.",
+    levelsOfTheory: [
+      { theory: "PBE", details: "Materials training labels", datasets: ["omat24", "mptrj", "salex"], source: "https://arxiv.org/abs/2611.03276" },
+      { theory: "PBE+U", details: "Selected compounds in the reference data", datasets: ["omat24", "mptrj"], source: "https://arxiv.org/abs/2611.03276" },
+    ],
   },
   {
     id: "iann",
@@ -6465,7 +6890,7 @@ export const INITIAL_NODES: AnyNode[] = [
     maintenance: "active",
     lastReviewed: "2026-11-20",
     trainingData: ["MPtrj","sAlex","OMat24","MatPES","OC20","OC22","OC25"],
-    trainedDatasets: ["mptrj","salex","omat24","matpes","oc20","oc22"],
+    trainedDatasets: ["mptrj", "salex", "omat24", "matpes", "oc20", "oc22", "oc25"],
     tags: ["equivariant","framework","message-passing","PaiNN","foundation model"],
     supportsCharges: false,
     supportsSpins: false,
@@ -6485,6 +6910,11 @@ export const INITIAL_NODES: AnyNode[] = [
     lastVerifiedDate: "2026-11-20",
     verifiedBy: "llm_assisted",
     evidenceNotes: "2026-11-20 auto-update: shallow-cloned github.com/changzhiai/IANN (public, MIT, PyPI pyiann v0.1.3). README and CITATION.cff confirm arXiv:2611.19793 (Changzhi Ai, Xueping Qin, Dimosthenis Sokaras, Frank Abild-Pedersen, Johannes Voss; 2026) and Zenodo DOI 10.5281/zenodo.17809948 (released 2026-09-17). IANN is a unified PyTorch framework implementing PaiNN/NequIP/MACE/Allegro/EquiformerV2/V3/UMA plus its own lightweight native model FastPot, with a shared data object + trainer and ASE/LAMMPS interfaces (code confirms FastPot is not LAMMPS-exportable). It ships nine pre-trained PaiNN foundation-model checkpoints (enumerated in foundationModelEvidence) spanning PBE/RPBE/r2SCAN, each trained on one source database. Direct arXiv/HuggingFace fetch blocked by network egress policy, so the preprint PDF and checkpoint cards were not read in full; element counts and per-model accuracies not independently confirmed (recorded ~89 from the underlying materials databases). trainedDatasets links the registry datasets that exist (mptrj, salex, omat24, matpes, oc20, oc22); OC25 named in trainingData but has no registry entry yet. Charge/spin support recorded false (PaiNN foundation checkpoints carry no charge/spin conditioning). Speed/accuracy tiers left unset pending paper read. 2026-12-04 consolidation: carried over from unmerged auto-update PR #102, #104 into the catch-up PR; canvas coordinates reassigned to a free slot, verifiedSources unioned across the duplicate PRs. The separate FastPot node proposed in PR #104 (same arXiv 2611.19793 / repo) is folded into this entry, since FastPot is IANN's native lightweight model.",
+    levelsOfTheory: [
+      { theory: "PBE", variant: "PaiNN checkpoints", datasets: ["mptrj", "salex", "omat24", "matpes", "oc22"], source: "https://github.com/changzhiai/IANN#6-foundation-models" },
+      { theory: "RPBE", variant: "PaiNN checkpoints", datasets: ["oc20", "oc25"], source: "https://github.com/changzhiai/IANN#6-foundation-models" },
+      { theory: "r²SCAN", variant: "PaiNN checkpoints", datasets: ["mptrj", "matpes"], source: "https://github.com/changzhiai/IANN#6-foundation-models" },
+    ],
   },
   {
     id: "bam",
@@ -6507,7 +6937,7 @@ export const INITIAL_NODES: AnyNode[] = [
     maintenance: "active",
     lastReviewed: "2026-11-02",
     trainingData: ["QM9","rMD17","3BPA","MPtrj","oBN25"],
-    trainedDatasets: ["qm9","md17","mptrj"],
+    trainedDatasets: ["qm9", "rmd17", "3bpa", "mptrj"],
     tags: ["equivariant","Bayesian","uncertainty","message-passing","E(3)","RACE"],
     supportsCharges: null,
     supportsSpins: null,
@@ -6559,6 +6989,11 @@ export const INITIAL_NODES: AnyNode[] = [
     verifiedBy: "llm_assisted",
     isFoundationModel: false,
     evidenceNotes: "2026-09-30 auto-update: arXiv ID 2609.19487 ('ALIGNN 2.0: A Unified Line-Graph Neural Network Framework for Materials Screening, Force Fields, Inverse Design, Spectroscopy, and Microscopy', submitted 2026-09-16) and the public repo github.com/atomgptlab/alignn corroborated by a direct GitHub fetch and multiple independent web-search passes; the repository header cites arXiv:2609.19487 and confirms a dependency-free native-PyTorch (no DGL) reimplementation of ALIGNN that builds the line graph and its batching from scratch and unifies scalar/spectral/tensorial/per-atom/force-field prediction behind one cached graph. ALIGNN-FF (LAMMPS pair_alignn / OpenMM) is reported to cover 89 elements and to match leading universal potentials on Matbench-Discovery and CHIPS-FF at a fraction of the parameters. Maintained by atomgptlab (lead K. Choudhary, Johns Hopkins; funded NIST-MGI/CHIPS). Direct arXiv/HuggingFace fetch was blocked by network egress policy, so quantitative benchmark figures come from abstract/README text surfaced via search and GitHub rather than the full paper. supportsCharges/supportsSpins set false: ALIGNN 2.0 predicts per-atom charges and magnetic moments as outputs but does not condition on total charge/spin; trainingScope left unknown pending confirmation of the released force-field checkpoints' training corpus. 2026-12-04 consolidation: carried over from unmerged auto-update PR #88 into the catch-up PR; canvas coordinates reassigned to a free slot.",
+    trainedDatasets: ["jarvis_dft", "matpes", "mptrj"],
+    levelsOfTheory: [
+      { theory: "PBE", variant: "ALIGNN-FF", datasets: ["matpes"], source: "https://github.com/atomgptlab/alignn" },
+      { theory: "r²SCAN", variant: "ALIGNN-FF", datasets: ["matpes"], source: "https://github.com/atomgptlab/alignn" },
+    ],
   },
   {
     id: "tersoff_nn",
@@ -6600,6 +7035,9 @@ export const INITIAL_NODES: AnyNode[] = [
     speedEvidence: "Developer-reported (arXiv 2610.15591 abstract): on 32,768-atom systems Tersoff-NN runs 4-12x faster than the Behler-Parrinello-type NN potentials tested in the study, while retaining the analytic Tersoff radial form.",
     accuracyEvidence: "Developer-reported (arXiv 2610.15591 abstract): closely reproduces ab initio radial and angular distributions of liquid Si, the equilibrium diamond-Si structure and qualitative energetic trends among crystalline phases, and retains characteristic Si surface reconstruction motifs excluded from training.",
     evidenceNotes: "2026-10-21 auto-update: arXiv:2610.15591 'Tersoff-NN: Hybrid Machine-Learned Bond-Order Extension of the Tersoff Potential' (v1 announce type 'new', physics.chem-ph, 2026-10-14; v2 2026-10-19). Title, authors (Yusuke Nishimura, Sho Kubota, Kotaro Takematsu, Kentaro Hirai, Takanobu Watanabe; Waseda University) and the full abstract were confirmed verbatim from the official arXiv RSS announcement feed mirrored on GitHub (ehijano/rss_fetch rss_data/physics.chem-ph/2026-10-14_physics.chem-ph.xml and iopwsy/arXiv_cond-mat data/2026-10-19.md) and from the curated atomistic-simulation-paper-feed (mcox3406). Direct arXiv/Zenodo fetch was blocked by session network egress policy. Code, trained models and a reference Si dataset are archived on Zenodo ('Tersoff-NN — Software, Trained Models, and Reference Dataset for Silicon', zenodo.org/records/23290766, with LAMMPS implementation; record surfaced via web search but not directly fetched); no GitHub repository was located, so githubUrl is omitted. 2026-12-04 consolidation: carried over from unmerged auto-update PR #94 into the catch-up PR; canvas coordinates reassigned to a free slot, desc trimmed to <=280 chars.",
+    levelsOfTheory: [
+      { theory: "PBE", details: "Silicon energies, forces and stresses", datasets: [], source: "https://arxiv.org/abs/2610.15591" },
+    ],
   },
   {
     id: "omni_p3x",
@@ -6621,11 +7059,11 @@ export const INITIAL_NODES: AnyNode[] = [
     lastReviewed: "2026-12-01",
     properties: ["energy","forces","dipole"],
     frameworks: ["ASE"],
-    trainingData: ["AIMNet2 base weights","excited-state reference data"],
+    trainingData: ["AIMNet2 subset", "ANI-1ccx", "Excited-state reference data"],
     tags: ["excited states","photochemistry","ensemble","charge-aware"],
     supportsCharges: true,
     supportsSpins: false,
-    elementsCovered: "H, C, N, O (CHNO organic photochemistry)",
+    elementsCovered: "H, B, C, N, O, F, Si, P, S, Cl, Br, I",
     equivariance: "invariant",
     architecture: "gnn",
     usesAttention: false,
@@ -6637,9 +7075,16 @@ export const INITIAL_NODES: AnyNode[] = [
     entityType: "trained_model",
     architectureFamily: "AIMNet (atoms-in-molecules message-passing network)",
     trainingScope: "universal_foundation",
-    evidenceNotes: "arXiv 2611.32133 (Martyka, Jankowska, Dral, submitted 2026-11-24) 'OMNI-P3x universal neural network potential for large-scale computational photochemistry workflows' confirms: built on the AIMNet2 architecture and its pretrained weights, electronic-state-conditioned input, a four-member ensemble predicting energies/gradients/dipole moments/oscillator strengths and state-specific neural partial charges, evaluated over 679 CHNO reactions (WTMAD-2 ~10-21 kcal/mol depending on reference level; weaker on Rydberg excitations, MAE 1.32 eV). Distributed via MLatom (release 3.28.0, github.com/dralgroup/mlatom). Direct arXiv fetch egress-blocked; details from search-surfaced abstract/HTML. Element coverage inferred as CHNO from the 679 CHNO-reaction benchmark; exact numElements not stated so left unset. supportsSpins left false (state conditioning encodes electronic state, not spin multiplicity). 2026-12-04 consolidation: carried over from unmerged auto-update PR #107, #105 into the catch-up PR; canvas coordinates reassigned to a free slot, desc trimmed to <=280 chars, verifiedSources unioned across the duplicate PRs.",
+    evidenceNotes: "Section 2.2 in arXiv:2611.32133 lists twelve elements. The CHNO benchmark covers a subset of that space.",
     isFoundationModel: true,
     foundationModelEvidence: "Paper title and abstract describe it as a universal neural network potential for molecular excited states across CHNO photochemistry (arXiv 2611.32133); the excited-state successor to OMNI-P1/OMNI-P2x in the MLatom ecosystem.",
+    numElements: 12,
+    trainedDatasets: ["aimnet2", "ani1ccx"],
+    levelsOfTheory: [
+      { theory: "TDA-ωB97X-D", variant: "Ground and excited states", details: "def2-SVP for the ground state and ten singlet excited states.", source: "https://arxiv.org/abs/2611.32133", datasets: [] },
+      { theory: "ωB97M-D3(BJ)", variant: "Ground state", details: "D3(BJ) with def2-TZVPP on a 10% sample of AIMNet2.", source: "https://arxiv.org/abs/2611.32133", datasets: ["aimnet2"] },
+      { theory: "CCSD(T)", variant: "Ground state", details: "CCSD(T)*/CBS approximation.", source: "https://arxiv.org/abs/2611.32133", datasets: ["ani1ccx"] },
+    ],
   },
   {
     id: "speedforce",
@@ -6692,7 +7137,7 @@ export const INITIAL_NODES: AnyNode[] = [
     author: "Hyra Team (Tencent Hunyuan)",
     x: 11860,
     y: 150,
-    desc: "Hyra's family of conservative message-passing foundation potentials (presto–largo; V1.5 mol-/mat-flash and -pro). Pro tiers use a compact SO(3)/SO(2) l_max=5 design with Ewald long-range; spans the speed–accuracy Pareto front on OMol25 and Matbench Discovery.",
+    desc: "Conservative equivariant potentials with public weights. V1 and V1.5 Mol-Flash / Mol-Pro target molecules. V1.5 Mat-Flash / Mat-Pro target inorganic materials and include separate OMat24 pretraining checkpoints.",
     githubUrl: "https://github.com/Tencent-Hunyuan/Hyra-results/tree/main/AI4Science/hyff",
     paperUrl: "https://arxiv.org/abs/2612.07616",
     isNew: true,
@@ -6702,10 +7147,10 @@ export const INITIAL_NODES: AnyNode[] = [
     frameworks: ["ASE","LAMMPS","PyTorch"],
     license: "Apache-2.0",
     maintenance: "active",
-    lastReviewed: "2026-12-08",
+    lastReviewed: "2026-12-17",
     lastUpdated: "2026-12-04",
     trainingData: ["OMol25 (molecular models)","OMat24","MPtrj","sAlex","MDR Phonon PBE (materials models)"],
-    trainedDatasets: ["omol25","omat24","mptrj","salex"],
+    trainedDatasets: ["omol25", "omat24", "mptrj", "salex", "mdr_phonon"],
     tags: ["equivariant","message-passing","Cartesian tensor","SO(3)","foundation model","Pareto efficient"],
     supportsCharges: true,
     supportsSpins: true,
@@ -6729,417 +7174,223 @@ export const INITIAL_NODES: AnyNode[] = [
     benchmarkContext: "OMol25 validation (molecules, 2.76M structures), Matbench Discovery / WBM + κ_103 PhononDB and OMat24 validation (materials) — author-reported HyFF evaluations, not yet on the public leaderboard",
     hasMultipleExperts: true,
     verificationStatus: "partially_verified",
-    verifiedSources: ["https://arxiv.org/abs/2612.07616","https://github.com/Tencent-Hunyuan/Hyra-results/tree/main/AI4Science/hyff"],
-    lastVerifiedDate: "2026-12-08",
+    verifiedSources: ["https://arxiv.org/abs/2612.07616", "https://github.com/Tencent-Hunyuan/Hyra-results/tree/main/AI4Science/hyff", "https://github.com/Tencent-Hunyuan/Hyra-results/blob/main/AI4Science/hyff/README.md", "https://arxiv.org/abs/2505.08762", "https://arxiv.org/abs/2410.12771"],
+    lastVerifiedDate: "2026-12-17",
     verifiedBy: "llm_assisted",
-    evidenceNotes: "2026-12-08 auto-update: arXiv 2612.07616 ('HyFF: Atomic Foundation Models on the Speed–Accuracy Frontier', submitted 2026-12-04) corroborated via multiple web searches; the Tencent-Hunyuan/Hyra-results repository was cloned and its AI4Science/hyff/README.md and CITATION.cff read directly in-session (code + weights, Apache-2.0). HyFF is a family of eleven conservative message-passing potentials: V1 (presto, vivace, moderato, andante, largo) carry scalar/vector/rank-2 Cartesian tensor features (ℓ≤2) with per-element expert networks (hasMultipleExperts=true: active-params-per-atom << total params, e.g. presto 0.05M of 2.31M); largo adds edge-frame-mixing, global charge/spin attention and latent-charge electrostatics. V1.5 `-flash` models use tabulated-spline Cartesian blocks (C³ switching + ZBL for materials) for sub-ms MD; `-pro` models use a compact 24.4M six-layer l_max=5, m_max=2 SO(3)/SO(2) architecture with antipodal spherical-grid FFNs and physical long-range (Ewald/SPME for crystals; charge equilibration + dipoles + dispersion for molecules). Category recorded Equivariant; equivariance=constrained. author recorded 'Hyra Team (Tencent Hunyuan)' (arXiv lists Zihan Wang; CITATION.cff credits 'Hyra Team'). numElements=94 from the materials models' H–Pu coverage (molecular models H–Bi / 83 elements). Speed/accuracy tiers are author-reported (H20 GPUs; models not yet submitted to the public Matbench Discovery leaderboard, with a noted possible train/benchmark overlap caveat); full technical-report PDF not read (arXiv/HF egress-blocked). trainedDatasets omit 'MDR Phonon PBE' (no registry entry) — kept in free-form trainingData.",
+    evidenceNotes: "The HyFF README lists five V1 molecular models, four V1.5 molecular and materials models, and two OMat24-only stage-one checkpoints. Dataset coverage and theory depend on the checkpoint.",
+    licenseEvidence: "The official HyFF README links the weight release and specifies Apache-2.0.",
+    levelsOfTheory: [
+      { theory: "ωB97M-V", variant: "V1 and V1.5 Mol-Flash / Mol-Pro", details: "def2-TZVPD", datasets: ["omol25"], source: "https://github.com/Tencent-Hunyuan/Hyra-results/blob/main/AI4Science/hyff/README.md" },
+      { theory: "PBE", variant: "V1.5 Mat-Flash / Mat-Pro", datasets: ["omat24", "mptrj", "salex", "mdr_phonon"], source: "https://github.com/Tencent-Hunyuan/Hyra-results/blob/main/AI4Science/hyff/README.md" },
+      { theory: "PBE+U", variant: "V1.5 Mat-Flash / Mat-Pro", details: "Selected compounds", datasets: ["omat24", "mptrj"], source: "https://github.com/Tencent-Hunyuan/Hyra-results/blob/main/AI4Science/hyff/README.md" },
+    ],
+  },
+  {
+    id: "orb_v4",
+    type: "node",
+    category: "Undisclosed",
+    label: "Orb-v4",
+    year: 2026,
+    author: "Orbital Industries",
+    x: 110,
+    y: 1090,
+    desc: "Materials potential available through CurieOS in standard and Large sizes. Orb-v4-r²SCAN fine-tunes the base model on r²SCAN data. The release leaves the base training set unspecified.",
+    hostedUrl: "https://www.orbitalindustries.com/news/announcements/orb-v4-a-world-model-for-atoms",
+    isNew: true,
+    coverage: ["materials", "inorganic crystals"],
+    properties: ["energy", "forces"],
+    license: "proprietary",
+    maintenance: "active",
+    lastReviewed: "2026-12-17",
+    lastUpdated: "2026-12-15",
+    trainingData: ["r²SCAN fine-tuning data (unnamed)"],
+    supportsCharges: null,
+    supportsSpins: null,
+    elementsCovered: "—",
+    entityType: "model_family",
+    trainingScope: "domain_specific",
+    verificationStatus: "partially_verified",
+    verifiedSources: ["https://www.orbitalindustries.com/news/announcements/orb-v4-a-world-model-for-atoms", "https://www.orbitalindustries.com/news/blog/orb-v4-moving-ai-materials-simulation-beyond-pbe"],
+    lastVerifiedDate: "2026-12-17",
+    verifiedBy: "llm_assisted",
+    evidenceNotes: "The provider documents hosted access. Architecture and unreported training details remain unspecified.",
+    levelsOfTheory: [
+      { theory: "r²SCAN", variant: "Orb-v4-r²SCAN", details: "Fine-tuned from Orb-v4", datasets: [], source: "https://www.orbitalindustries.com/news/blog/orb-v4-moving-ai-materials-simulation-beyond-pbe" },
+    ],
+  },
+  {
+    id: "orbmol_v4",
+    type: "node",
+    category: "Undisclosed",
+    label: "OrbMol-v4",
+    year: 2026,
+    author: "Orbital Industries",
+    x: 390,
+    y: 1090,
+    desc: "Molecular potential for liquid, crystal and biomolecular simulations in CurieOS. The standard and Large OMol25 checkpoints also have CCSD(T)/CBS fine-tunes.",
+    hostedUrl: "https://www.orbitalindustries.com/news/announcements/orb-v4-a-world-model-for-atoms",
+    isNew: true,
+    coverage: ["molecules", "biomolecules", "molecular crystals"],
+    properties: ["energy", "forces"],
+    license: "proprietary",
+    maintenance: "active",
+    lastReviewed: "2026-12-17",
+    lastUpdated: "2026-12-09",
+    trainingData: ["OMol25", "Public and internal CCSD(T)/CBS data for the coupled-cluster variants"],
+    supportsCharges: null,
+    supportsSpins: null,
+    elementsCovered: "—",
+    entityType: "model_family",
+    trainingScope: "domain_specific",
+    verificationStatus: "partially_verified",
+    verifiedSources: ["https://www.orbitalindustries.com/news/announcements/orb-v4-a-world-model-for-atoms", "https://www.orbitalindustries.com/news/blog/orbmol-v4-a-wet-lab-on-a-single-gpu", "https://www.orbitalindustries.com/news/announcements/orbmol-v4-ccsdt-a-coupled-cluster-world-model", "https://arxiv.org/abs/2505.08762"],
+    lastVerifiedDate: "2026-12-17",
+    verifiedBy: "llm_assisted",
+    evidenceNotes: "The provider documents hosted access. Architecture and unreported training details remain unspecified.",
+    trainedDatasets: ["omol25"],
+    levelsOfTheory: [
+      { theory: "ωB97M-V", variant: "Base and Large", details: "def2-TZVPD", datasets: ["omol25"], source: "https://www.orbitalindustries.com/news/blog/orbmol-v4-a-wet-lab-on-a-single-gpu" },
+      { theory: "CCSD(T)", variant: "CCSD(T) and Large-CCSD(T)", details: "CBS fine-tunes on public and internal data", datasets: [], source: "https://www.orbitalindustries.com/news/announcements/orbmol-v4-ccsdt-a-coupled-cluster-world-model" },
+    ],
+  },
+  {
+    id: "vitrify_0",
+    type: "node",
+    category: "Undisclosed",
+    label: "Vitrify-0",
+    year: 2026,
+    author: "Vitrify Labs",
+    x: 670,
+    y: 1090,
+    desc: "Molecular foundation model for conformer energies, reaction barriers and biomolecular interactions. Vitrify serves the December release as vitrify-0-20261210.",
+    hostedUrl: "https://vitrify.ai/news/updating-vitrify-0",
+    isNew: true,
+    coverage: ["molecules", "biomolecules", "reactions"],
+    properties: ["energy", "forces"],
+    license: "proprietary",
+    maintenance: "active",
+    lastReviewed: "2026-12-17",
+    lastUpdated: "2026-12-10",
+    trainingData: ["Quantum chemistry data (unnamed)"],
+    supportsCharges: null,
+    supportsSpins: null,
+    elementsCovered: "Best validated for H, B, C, N, O, F, Si, P, S, Cl, Br, I (service scope)",
+    entityType: "trained_model",
+    trainingScope: "domain_specific",
+    verificationStatus: "partially_verified",
+    verifiedSources: ["https://vitrify.ai/news/updating-vitrify-0", "https://vitrify.ai/agents", "https://vitrify.ai/terms", "https://vitrify.ai/news/simulating-pka", "https://uk.linkedin.com/in/benedict-w-j-irwin-%E5%A5%94%E5%B0%8F%E5%BA%B7-5b85b124"],
+    lastVerifiedDate: "2026-12-17",
+    verifiedBy: "llm_assisted",
+    evidenceNotes: "The provider documents hosted access. Architecture and unreported training details remain unspecified.",
+    tags: ["vitrify-0-20261210"],
+    levelsOfTheory: [
+      { theory: "CCSD(T)", details: "Reported by the developer. Basis and training protocol undisclosed.", datasets: [], source: "https://uk.linkedin.com/in/benedict-w-j-irwin-%E5%A5%94%E5%B0%8F%E5%BA%B7-5b85b124" },
+    ],
+  },
+  {
+    id: "vitrify_dynamics_0",
+    type: "node",
+    category: "Undisclosed",
+    label: "Vitrify Dynamics 0",
+    year: 2026,
+    author: "Vitrify Labs",
+    x: 950,
+    y: 1090,
+    desc: "Student model for longer molecular dynamics runs, served as vitrify-dynamics-0-20261210. The release does not specify the teacher checkpoint or a separate training level.",
+    hostedUrl: "https://vitrify.ai/news/updating-vitrify-0",
+    isNew: true,
+    coverage: ["molecules", "peptides"],
+    properties: ["energy", "forces"],
+    license: "proprietary",
+    maintenance: "active",
+    lastReviewed: "2026-12-17",
+    lastUpdated: "2026-12-10",
+    supportsCharges: null,
+    supportsSpins: null,
+    elementsCovered: "Best validated for H, B, C, N, O, F, Si, P, S, Cl, Br, I (service scope)",
+    entityType: "trained_model",
+    trainingScope: "domain_specific",
+    verificationStatus: "partially_verified",
+    verifiedSources: ["https://vitrify.ai/news/updating-vitrify-0", "https://vitrify.ai/agents", "https://vitrify.ai/terms", "https://vitrify.ai/news/simulating-pka"],
+    lastVerifiedDate: "2026-12-17",
+    verifiedBy: "llm_assisted",
+    evidenceNotes: "The provider documents hosted access. Architecture and unreported training details remain unspecified.",
+    tags: ["vitrify-dynamics-0-20261210"],
   },
 ];
 
 export const INITIAL_EDGES: Edge[] = [
-  // Lane 1 (Equivariant + Transformers)
-  { from: "tfn", to: "nequip", label: "E(3)" , description: "TFN introduced E(3)-equivariant spherical-harmonic tensor-product convolutions; NequIP applies that machinery to interatomic potentials and explicitly cites TFN-style equivariant message passing as its basis.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2101.03164", edgeNotes: "Abstract/snippet-level: multiple sources state NequIP (Batzner et al. 2101.03164) is \"largely based on the Tensor Field Network architecture,\" using the same spherical-harmonic + Clebsch-Gordan tensor-product equivariant convolutions from Thomas et al. 2018. Genuine direct descent." },
-  { from: "tfn", to: "se3t", label: "+Attention" , description: "The SE(3)-Transformer generalises self-attention to SE(3)-equivariant inputs using tensor-field-style equivariant filters, i.e. it is TFN with attention bolted on.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/2006.10503", edgeNotes: "Abstract/snippet-level: multiple sources state SE(3)-Transformer \"builds on tensor field networks by adding data-dependent attention weights,\" with equivariant value messages from the TFN convolution. Direct descent, not false friend." },
-  { from: "nequip", to: "allegro", label: "Locality" , description: "Allegro is from the same group (Kozinsky lab) and removes message passing while keeping NequIP's E(3)-equivariant tensor-product machinery, trading non-locality for strict locality and parallel scalability.", edgeConfidence: "verified", edgeSource: "https://github.com/mir-group/allegro", edgeNotes: "Abstract/snippet-level: same group (mir-group/Kozinsky), shared authors incl. NequIP lead Batzner; Allegro is a NequIP-framework extension that drops message passing for strict locality while keeping E(3)-equivariant tensor products. arXiv 2204.05249." },
-  { from: "nequip", to: "mace", label: "Higher Order" , description: "MACE extends NequIP-style E(3)-equivariant message passing with higher-body-order (4-body) messages constructed via Atomic Cluster Expansion, reducing the depth needed for SOTA accuracy.", edgeConfidence: "verified", edgeSource: "https://ar5iv.labs.arxiv.org/html/2206.07697", edgeNotes: "Abstract/snippet-level: MACE paper frames NequIP as a low-body-order graph ACE realization and MACE as its generalization to higher (4-)body-order messages; both E(3)-equivariant via e3nn. Real lineage, not benchmark-only." },
-  { from: "nequip", to: "eqv2", label: "Attention" , description: "Equiformer V2 is an equivariant transformer that uses higher-degree tensor representations of the same E(3)-equivariant family pioneered by NequIP/TFN, reaching SOTA on OC20/OC22 by adding attention to that representation.", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level: EquiformerV2 abstract says it starts \"from Equiformer\" (eSCN convs), not NequIP; but both sit in the same E(3)-equivariant tensor-product (e3nn/TFN) family and share author Tess Smidt. Genuine sibling/family link, no source states direct descent from NequIP." },
-  { from: "se3t", to: "eqv2", label: "Refined", dashed: true , description: "Equiformer V2 is a refined, higher-capacity equivariant transformer whose direct predecessor is Equiformer (V1) with eSCN convolutions; it sits in the broader equivariant-attention line pioneered by the SE(3)-Transformer rather than descending from it directly.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: EquiformerV2 \"starts from Equiformer (V1), replacing SO(3) convs with eSCN\" (arXiv 2306.12059). Equiformer cites SE(3)-Transformer as prior equivariant-attention work (2206.11990), so the SE(3)-T link is real but indirect/grandparent, not direct descent." },
-  { from: "mace", to: "grace", label: "ACE family" , description: "GRACE (Graph ACE) is a foundation-scale graph implementation of the Atomic Cluster Expansion. MACE shares the ACE many-body basis as its mathematical backbone, so GRACE is a parallel ACE-graph development rather than a strict descendant of MACE; the link captures the shared ACE-on-a-graph design.", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level: GRACE (Lysogorskiy/Bochkarev/Drautz, ICAMS) is a graph generalization of ACE; MACE also builds on the ACE many-body basis. GRACE papers explicitly reference MACE as a related graph-ACE architecture. Sibling under ACE, not a MACE descendant — description is accurate." },
-  { from: "orb_v2", to: "orb", label: "v2 → v3", description: "Orb-v3 is the direct successor to Orb-v2 from Orbital Materials, sharing the same non-equivariant backbone with refinements to training data and conservativity.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2504.06231", edgeNotes: "Abstract/snippet-level: Orb-v3 paper (2504.06231, Orbital Materials) states it shares the same basic architecture and diffusion pretraining as Orb-v2, adding conservative variants; direct successor, same org." },
-  { from: "orb", to: "orbmol", label: "Adds OMol25" , description: "OrbMol is the molecular variant of Orb-v3 trained on the OMol25 dataset, with the same Orb backbone plus charge/spin conditioning.", edgeConfidence: "verified", edgeSource: "https://www.orbitalindustries.com/posts/orbmol-extending-orb-to-molecular-systems", edgeNotes: "Snippet-level: Orbital post titled \"OrbMol: Extending Orb to Molecular Systems\"; states OrbMol is built on the Orb-v3 architecture, trained on OMol25, adds charge/spin multiplicity conditioning. Same authors (Orbital Materials). Direct descent confirmed." },
-  { from: "orbmol", to: "orbmol_v2", label: "+Electrostatics", description: "OrbMol-v2 extends the OrbMol architecture with learnable per-atom electrostatics: a LatentChargeHead predicting per-atom latent charges constrained to the system total charge, and a CoulombModule adding long-range Coulomb energy (direct summation for non-periodic systems, particle-mesh Ewald for periodic ones), trained on OMol25 + OPoly26.", edgeConfidence: "verified", edgeSource: "https://huggingface.co/Orbital-Materials/orbmol-v2", edgeNotes: "Verified 2026-06-11 against the official HF model card / orb-models release notes (corroborated across two independent search passes; direct page fetch blocked by network policy)." },
-  { from: "pet", to: "petmad", label: "MAD pretraining", description: "PET-MAD applies the Massive Atomic Diversity training recipe to the Point Edge Transformer architecture; PET supplies the unconstrained-equivariance graph-transformer backbone.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2503.14118", edgeNotes: "Abstract/snippet-level: multiple sources (arXiv 2503.14118, PyPI, lab-cosmo GitHub README, Nature Commun.) state PET-MAD is \"based on the Point Edge Transformer (PET) model\" (unconstrained transformer graph NN) trained on the MAD dataset; same COSMO/Ceriotti lab. Direct architectural descent." },
-  { from: "eqv2", to: "esen", label: "Smooth PES" , description: "eSEN is an equivariant GNN focused on producing a smooth, energy-conserving PES for stable MD; it sits in the same Meta FAIR equivariant lineage as Equiformer V2 but the abstract emphasises smoothness/expressivity rather than naming Equiformer V2 as a parent.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/html/2502.12147v1" },
-  { from: "esen", to: "uma", label: "Backbone" , description: "UMA is a Mixture-of-Linear-Experts foundation model built on the eSEN equivariant backbone; the UMA paper explicitly identifies eSEN as the underlying architecture.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2506.23971", edgeNotes: "Verified 2026-06-11 (abstract-level): the UMA paper states the architecture is based on eSEN." },
-  { from: "gemnet", to: "jmp", label: "GemNet-OC backbone", description: "JMP uses a GemNet-OC backbone shared across all training datasets — GemNet-OC supplies the architecture; JMP supplies the joint pretraining strategy on top.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2310.16802", edgeNotes: "Abstract/snippet-level: JMP paper (arXiv 2310.16802) explicitly trains one shared GemNet-OC backbone jointly on OC20/OC22/ANI-1x/Transition-1x with per-dataset heads. Architecture = GemNet-OC; contribution = joint pretraining. Matches current desc." },
-  { from: "jmp", to: "uma", label: "Multi-task", dashed: true , description: "JMP demonstrated joint multi-domain pretraining across OC20/OC22/ANI-1x/Transition-1x and is widely framed as the precursor to UMA's universal multi-dataset foundation model.", edgeConfidence: "probable", edgeNotes: "Same FAIR/CMU core authors (Wood, Kitchin, Ulissi, Zitnick) on both JMP (2310.16802) and UMA (2506.23971); JMP = multi-task/multi-domain pretraining, UMA = same group's universal multi-dataset model carrying that concept forward. Abstract/snippet-level; no single source states \"based on\" outright, and backbones differ (GemNet-OC vs eSEN/MoLE)." },
-
-  // Lane 2 (Descriptors) – keep edges purely horizontal to avoid messy crossings
-  { from: "bpnn", to: "gap", label: "Kernels" , description: "GAP (Bartók et al., 2010) was developed as a kernel-based alternative to the Behler-Parrinello descriptor framework, sharing the local-environment / atomic-energy decomposition but replacing the per-element neural network with Gaussian process regression on SOAP descriptors.", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level: reviews consistently frame BPNN (2007, NN) and GAP (2010, kernel/GPR on SOAP) as two foundational ML-potential families sharing the local atomic-energy decomposition; one review snippet says GAP \"built upon Behler-Parrinello's decomposition.\" Sibling/adopted-paradigm rather than strict descent, so probable not verified." },
-  { from: "bpnn", to: "ani_1", label: "Neural Nets", dashed: true , description: "ANI-1 builds directly on the Behler-Parrinello high-dimensional neural network framework: per-element atomic networks acting on Behler-style symmetry function descriptors.", edgeConfidence: "verified", edgeSource: "https://rowansci.com/publications/introduction-to-nnps", edgeNotes: "Abstract/snippet-level: ANI-1 (Smith/Isayev/Roitberg 2017) explicitly uses a \"highly-modified version of the Behler and Parrinello symmetry functions\" to build per-atom AEVs feeding per-element atomic NNs — the high-dimensional NN potential (BPNN) framework. Direct architectural descent, not a false friend." },
-  { from: "ace", to: "grace", label: "Graph ACE", dashed: true , description: "GRACE is a graph-network implementation of the Atomic Cluster Expansion — explicit in its name (Graph ACE) and in its description as a foundation-scale ACE.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2508.17936", edgeNotes: "Abstract/snippet-level: GRACE = \"Graph Atomic Cluster Expansion,\" a graph extension/generalization of ACE by the same ICAMS group (Drautz, Bochkarev, Lysogorskiy). Direct descent, explicit in name and text." },
-  { from: "gap", to: "deepmd", label: "Neural Nets" , description: "GAP (kernel/GP regression on SOAP) and DeepMD (deep neural nets on local-frame descriptors) are sibling ML interatomic potentials sharing per-atom energy decomposition; DeepMD's neural-network architecture derives from the Behler-Parrinello NN approach, not from GAP.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: sources state DeepMD explicitly follows the Behler-Parrinello NN approach (atomic-energy decomposition + local-frame descriptors); GAP is kernel/GPR on SOAP. Shared paradigm via common ancestor (Behler-Parrinello 2007, predating GAP 2010) = siblings, not GAP->DeepMD descent." },
-  { from: "deepmd", to: "dpa2", label: "Universal Data" , description: "DPA-2 is the second-generation Deep Potential architecture from the DeepMD team, adding attention and multi-task heads on top of the DeepMD framework.", edgeConfidence: "probable" },
-
-  // Pre-2020 descriptor / kernel cousins
-  { from: "gap", to: "snap", label: "Linear Bispectrum" , description: "SNAP (Thompson et al., 2015) fits a linear regression over the same bispectrum descriptors introduced by GAP (Bartok et al., 2010), replacing GAP's Gaussian-process kernel with a linear model for high-throughput MD in LAMMPS.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/1409.3880", edgeNotes: "Abstract/snippet-level: SNAP paper explicitly states bispectrum components are \"the same\" employed by GAP (Bartok et al.), and \"unlike GAP\" uses linear regression. Direct, stated lineage. Note: SNAP uses bispectrum, not SOAP." },
-  { from: "gap", to: "sgdml", label: "Kernel ML" , description: "sGDML is a kernel-ridge-regression force field fit in the gradient domain — a kernel-method sibling to GAP rather than a direct descendant; the link captures the shared kernel-ML lineage.", edgeConfidence: "speculative" },
-  { from: "bpnn", to: "mtp", label: "Linear Basis", dashed: true , description: "MTP shares the Behler-Parrinello atomic-decomposition framework but replaces the symmetry-function + neural-network combination with a linear regression over moment-tensor descriptors.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: MTP (Shapeev 2016, arXiv:1512.06054) shares the Behler-Parrinello locality/atomic-decomposition ansatz and cites BP07, but is a sibling in the linear-regression MLIP class (with SNAP), not a descendant of BPNN. Description is accurate; dashed status fits." },
-  { from: "mtp", to: "ace", label: "Many-body Basis", dashed: true , description: "ACE generalises the moment-tensor / linear many-body descriptor philosophy of MTP into a complete, systematically improvable many-body basis; Drautz's ACE paper situates itself in the MTP/SOAP descriptor lineage.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/1911.03550", edgeNotes: "Abstract/snippet-level: ACE completeness paper states MTP can be exactly represented by ACE via hyperparameter choice + linear transformation; ACE explicitly encompasses MTP/SOAP/SNAP as special cases of its many-body basis." },
-  { from: "gap", to: "flare", label: "GP On-the-fly" , description: "FLARE is a sparse-Gaussian-process interatomic potential using 2-/3-body or ACE B2 descriptors with on-the-fly Bayesian active learning; it belongs to the same GP-kernel potential family that GAP (Bartok/Csanyi) pioneered, though developed independently by the Kozinsky/MIR group.", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level: both FLARE (Vandermause/Kozinsky 2020) and GAP (Bartok/Csanyi 2010) are sparse-GP kernel potentials; FLARE adds on-the-fly active learning and uses 2-/3-body & ACE-B2 descriptors, not SOAP. Same GP family, different authors; no source states direct descent." },
-  { from: "mtp", to: "flare", label: "AL-native", dashed: true , description: "FLARE and MTP are parallel, independently developed AL-native MLIPs, not a descent. FLARE's on-the-fly GP active learning (Bayesian variance) descends from Li/Kermode/De Vita (2015), while MTP uses D-optimal/MaxVol selection on a linear model; they share only the broad active-learning-native theme.", edgeConfidence: "speculative", edgeNotes: "Snippet-level: FLARE (Vandermause/Kozinsky, npj 2020) is GP on-the-fly AL descended from Li/Kermode/De Vita 2015; MTP=linear+D-optimal/MaxVol. Parallel AL-native siblings, no direct MTP->FLARE descent." },
-  { from: "flare", to: "nequip", label: "Kozinsky Lab", dashed: true , description: "Same group: FLARE was developed in the Kozinsky lab and is the immediate kernel-method predecessor to that group's NequIP/Allegro line.", edgeConfidence: "probable" },
-
-  // HIP-NN: hierarchical message passing, LANL/UFL link to ANI lineage
-  { from: "bpnn", to: "hip_nn", label: "HDNNP Hierarchy" , description: "HIP-NN extends the Behler-Parrinello high-dimensional NN potential framework with a hierarchical n-body decomposition and residual structure for interpretability and uncertainty estimation.", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level: HIP-NN (Lubbers/Smith/Barros 2018, arXiv:1710.00017) keeps the BP high-dimensional atomic-energy-sum ansatz and generalizes it to a hierarchical n-body decomposition, but its abstract explicitly contrasts with BP symmetry functions (uses message passing). Genuine family lineage via shared ansatz; no source states \"based on BP\" outright." },
-  { from: "schnet", to: "dimenet", label: "+Angles" , description: "DimeNet/DimeNet++ extend SchNet-style continuous-filter convolutions with directional message passing using spherical Bessel/harmonic bases that explicitly encode bond angles.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2003.03123", edgeNotes: "Abstract/snippet-level: DimeNet paper (Gasteiger/Klicpera et al., ICLR 2020) explicitly contrasts with SchNet's continuous-filter convolutions, adding directional message passing with spherical Bessel/harmonic bases to encode angles \"not directly accessible within SchNet.\" Genuine primary lineage; label \"+Angles\" accurate." },
-
-  // ANI family chain (Smith / Isayev / Roitberg lineage)
-  { from: "ani_1", to: "ani_1x", label: "+Active Learning" , description: "ANI-1x is the active-learning extension of ANI-1: query-by-committee active learning grows the training set towards a more chemically diverse organic-molecule sampling.", edgeConfidence: "verified", edgeSource: "https://www.nature.com/articles/s41597-020-0473-z", edgeNotes: "Abstract/snippet-level: ANI-1x built by active learning that distills the prior ANI-1 dataset; uncertainty via disagreement of 5-NN ensemble (query-by-committee); same authors and ANI architecture. Genuine direct lineage." },
-  { from: "ani_1x", to: "ani_1ccx", label: "+CCSD(T) Transfer" , description: "ANI-1ccx is ANI-1x transfer-learned to a CCSD(T)/CBS reference, yielding a near-coupled-cluster-accuracy organic potential.", edgeConfidence: "verified", edgeSource: "https://www.nature.com/articles/s41467-019-10827-4", edgeNotes: "Abstract/snippet-level: Nature Comms 2019 (Smith et al.) states ANI network trained on ANI-1x 5M DFT confs, then transfer-learned/retrained on ~500k CCSD(T)/CBS points selected from ANI-1x to yield ANI-1ccx. Direct primary lineage." },
-  { from: "ani_1ccx", to: "ani", label: "+S, F, Cl" , description: "ANI-2x extends the ANI-1/-1x/-1ccx series by adding S, F, and Cl on top of H, C, N, O.", edgeConfidence: "verified", edgeSource: "https://pubs.acs.org/doi/abs/10.1021/acs.jctc.0c00121", edgeNotes: "Abstract/snippet-level: ANI-2x paper (Roitberg/Isayev group, JCTC 2020) extends the ANI series (H,C,N,O) by adding S,F,Cl; sources explicitly list ANI-1/-1x/-1ccx as H/C/N/O family, ANI-2x adds 3 elements. Same ANI-AEV architecture/group. Note: ANI-1ccx is a sibling (CC-transfer-learned); ANI-2x's direct DFT parent is ANI-1x, but family/series link is real." },
-
-  // AIMNet lineage (Isayev lab continuation): ANI-2x → AIMNet → AIMNet-NSE → AIMNet2
-  { from: "ani", to: "aimnet", label: "AIM Network" , description: "AIMNet was developed in the Isayev group (same lab as ANI) and is a message-passing extension of the ANI atomic-environment-vector concept, propagating those AEVs through self-consistent neighbour updates.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/2107.03727", edgeNotes: "Abstract/snippet-level: review (arXiv 2107.03727) says AIMNet AEVs are \"modified ACSFs of the ANI HDNNP\" using \"ANI-type symmetry functions\"; AIMNet authors incl. Justin Smith & Olexandr Isayev (same as ANI); adds message-passing AIM layers. Genuine architectural lineage, not false-friend. Note ANI node = family (AIMNet 2019 predates specific ANI-2x 2020 variant)." },
-  { from: "aimnet", to: "aimnet_nse", label: "+NSE Charge/Spin" , description: "AIMNet-NSE is the Neural Spin Equilibration variant of AIMNet that handles arbitrary total charge and spin multiplicity through an SCF-like message-passing loop.", edgeConfidence: "verified", edgeSource: "https://www.nature.com/articles/s41467-021-24904-0", edgeNotes: "Abstract/snippet-level: AIMNet-NSE (Neural Spin Equilibration) introduced in Zubatyuk/Isayev et al. \"Teaching a neural network to attach and detach electrons from molecules\" (Nat Commun 2021) as the NSE architecture built on AIMNet; same lab (GitHub isayevlab/aimnetnse), handles arbitrary charge/spin. Direct descent." },
-  { from: "aimnet_nse", to: "aimnet2", label: "+Long-range" , description: "AIMNet2 extends the AIMNet/AIMNet-NSE charge-aware message-passing line with explicit physics-based long-range electrostatics over 14 elements and ~20M hybrid-DFT data points.", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level: AIMNet2 (Anstine/Zubatyuk/Isayev) uses Neural Charge Equilibration \"adapted from Zubatyuk et al.\"; NQE is the single-channel charge version of AIMNet-NSE's NSE mechanism (per AIMNet2-NSE paper). Same lab/author, genuine charge-aware family lineage; no source states \"extends AIMNet-NSE\" verbatim." },
-
-  // Inter-lane links kept minimal so the wiring stays readable
-  { from: "dimenet", to: "gemnet", label: "Spherical", description: "GemNet from the same group (Klicpera/Gasteiger) generalises DimeNet's directional message passing with spherical-harmonic two-hop interactions and quadruplet messages — explicitly framed as the GemNet successor.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2106.08903", edgeNotes: "Abstract/snippet-level: GemNet paper (Gasteiger, formerly Klicpera) states it \"builds on DimeNet++,\" adding quadruplet/dihedral (two-hop, spherical-harmonic) messages; GemNet-OC (2204.02782) is that GemNet adapted to OC20. Real same-group lineage." }, // invariant → equivariant
-  { from: "dimenet", to: "alignn", label: "Line Graph", description: "ALIGNN augments the atomic graph with a line graph so that bond angles become first-class nodes in the message-passing scheme — a graph-theoretic alternative to DimeNet's spherical-Bessel encoding of the same angular information.", edgeConfidence: "speculative" }, // bottom row → mid-row
-
-  // Foundation-scale invariant link
-  { from: "m3gnet", to: "chgnet", label: "+Charge" , description: "CHGNet (Deng & Ceder, 2023) is a charge-aware universal MLIP that adopts an M3GNet-style atom-graph + bond-graph architecture with 3-body/angular interactions, adding DFT magnetic-moment prediction to infer atomic charge for redox-active and battery materials. Note it is a distinct model from a different group, not a literal extension of M3GNet's framework.", edgeConfidence: "probable", edgeNotes: "Snippet-level: CHGNet shares M3GNet's atom+bond-graph/3-body architecture family and Materials Project data, adds magmom-based charge; but different groups (Ceder vs Ong), no explicit \"based on M3GNet\" claim -> probable, not verified. \"oxidation-state features\" should be magnetic moments." },
-
-  // New 2025–2026 foundation models
-  { from: "nequip", to: "nequix", label: "Compact NequIP" , description: "Nequix is a compact E(3)-equivariant foundation potential explicitly framed as a simplified NequIP design with equivariant RMSNorm and the Muon optimizer, trained on a small (~100 A100 GPU-hour) budget.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2508.16067", edgeNotes: "Abstract/snippet-level: Nequix paper (arXiv 2508.16067) explicitly calls itself a \"simplified NequIP design\" with equivariant RMSNorm + Muon optimizer; same Atomic Architects lineage. Direct descent confirmed." },
-  { from: "bpnn", to: "nep89", label: "Evolution NN" , description: "NEP89 is a Neuroevolution Potential — a per-element neural network on top of local descriptors trained with separable natural evolution strategies — sitting squarely in the Behler-Parrinello HDNNP descriptor + NN family.", edgeConfidence: "verified", edgeSource: "https://gpumd.org/potentials/nep.html", edgeNotes: "GPUMD (native NEP implementation by the NEP developers) states NEP \"generally follows the Behler-Parinello neural network potential methodology\" but with Chebyshev/Legendre descriptors; NEP89 (arXiv:2504.21286) is the universal NEP foundation model. Snippet-level, but explicit lineage." },
-  { from: "eqv2", to: "liten", label: "TQA" , description: "LiTEN-FF is an equivariant attention-based network whose Tensorized Quadrangle Attention captures 3- and 4-body interactions in linear time, sitting in the equivariant-transformer lineage that Equiformer V2 popularised.", edgeConfidence: "speculative" },
-  { from: "mace", to: "liten", label: "4-body", dashed: true , description: "LiTEN-FF's quadrangle attention captures up to 4-body interactions, paralleling the higher-body-order messages that MACE introduced.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: LiTEN is a Cartesian equivariant net; its TQA models 3-/4-body interactions explicitly AVOIDING the spherical harmonics MACE uses. MACE is only a benchmark baseline (LiTEN beats it; 10x faster than MACE-OFF). 4-body link is a real conceptual parallel, not descent/shared architecture." },
-
-  // 2026 additions
-  { from: "sevennet", to: "sevennet_omni", label: "Multi-fidelity" , description: "SevenNet-Omni is a multi-fidelity universal foundation extension of the SevenNet equivariant family, using a SevenNet-MF backbone trained across ~15 datasets.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2510.11241", edgeNotes: "Verified 2026-06-11: SevenNet-Omni ships in the official MDIL-SNU/SevenNet codebase and is described as a SevenNet-family foundation model in arXiv:2604.10887; the SevenNet-MF backbone detail is from the entry description (full-text check pending)." },
-  { from: "sevennet_omni", to: "sevennet_nano", label: "Distillation" , description: "SevenNet-Nano is a distilled lightweight model with SevenNet-Omni as the teacher, delivering an order-of-magnitude speedup at retained accuracy.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2604.10887", edgeNotes: "Verified 2026-06-11 (abstract-level): SevenNet-Nano is distilled from the SevenNet-Omni teacher via knowledge distillation." },
-
-  // 2025–2026 new foundation/follow-on models
-  { from: "mace", to: "mace_polar1", label: "Polarisable MACE" , description: "MACE-POLAR-1 is the polarisable extension of MACE adding non-self-consistent atomic charge/spin densities and Fukui equilibration on top of the MACE backbone.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2602.19411", edgeNotes: "Abstract/snippet-level: arXiv 2602.19411 (Feb 2026, Csanyi group, same MACE authors) explicitly extends the MACE architecture with a non-self-consistent polarisable field + learnable Fukui equilibration; also documented as \"Electrostatic MACE\" in official MACE docs (mace-docs.readthedocs.io/polar_mace). Direct descent confirmed." },
-  { from: "orbmol", to: "mace_polar1", label: "OMol25 dataset", dashed: true , description: "MACE-POLAR-1 is trained on the same OMol25 dataset that OrbMol uses; the link captures shared training data, not architectural descent.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: OrbMol=Orb-v3 arch (Orbital Materials); MACE-POLAR-1=MACE arch (ACEsuit). Both trained on OMol25 (100M wB97M-V DFT calcs). Only shared-dataset link, no architectural descent or citation-as-basis; different labs." },
-  { from: "dpa2", to: "dpa3", label: "LiGS" , description: "DPA-3 is the third-generation Deep Potential model, succeeding DPA-2 with a Line Graph Series (LiGS) message-passing scheme that updates bond/angle/dihedral representations.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2506.01686", edgeNotes: "Abstract/snippet-level: DPA-3 (arXiv 2506.01686) is founded on line graph series (LiGS) updating bond/angle/dihedral reps; shares senior authors Han Wang & Linfeng Zhang with DPA-2 (arXiv 2312.15492) and both are sequential DeePMD-kit descriptors — a same-authors numbered-family successor." },
-  { from: "nep89", to: "orion", label: "Organic CHONSP" , description: "ORION is a universal organic (CHONSP) force field trained independently within the NEP (neuroevolution potential) framework and deployed in GPUMD; it is a sibling of the NEP89 foundation model, both descending from the NEP method rather than ORION descending from NEP89.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level (arXiv 2604.05769): ORION \"developed within the NEP framework\" + GPUMD, but trained from scratch (own ORION0.txt baseline), no sign of NEP89 fine-tuning/dataset. Shared architecture = real, but sibling-only vs NEP89; NEP framework predates NEP89 (Fan 2021)." },
-
-  // March–April 2026 additions
-  { from: "eqv2", to: "eqv3", label: "Scaling" , description: "Equiformer V3 is the next generation in the same Equiformer family, with improvements in efficiency, expressivity, and generality and SOTA on OC20/OMat24/Matbench Discovery.", edgeConfidence: "probable" },
-  { from: "m3gnet", to: "matris", label: "3-body Attn" , description: "MatRIS is an invariant foundation MLIP with separable O(N) attention for three-body interactions, sitting in the M3GNet invariant-GNN lineage with explicit 3-body interactions.", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level: MatRIS (arXiv 2603.02002) is an invariant GNN with explicit 3-body interactions in interaction blocks, same paradigm M3GNet pioneered; paper positions itself as attention-based evolution \"distinguishing it from earlier approaches like M3GNet.\" Genuine family lineage, not benchmark-only, but no source says \"based on M3GNet\" outright." },
-
-  // April 2026 additions
-  { from: "aimnet2", to: "omni_p2x", label: "Excited States" , description: "OMNI-P2x is an ensemble of ANI/MS-ANI atomic-environment-vector (AEV) networks extended to excited states via MS-ANI's state-ordering input feature plus a QM-level one-hot (Dral group). Its lineage is ANI -> MS-ANI, not AIMNet2, which is a distinct message-passing/charge-equilibration model (Isayev group).", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: OMNI-P2x paper says AEV (TorchANI)+MS-ANI state-ordering feature; basis is ANI/MS-ANI (Dral). AIMNet2 (Isayev, msg-passing/charge-eq) not cited as basis. Different architectures." },
-  { from: "ani", to: "omni_p2x", label: "MS-ANI", dashed: true , description: "OMNI-P2x's backbone is explicitly an ensemble of MS-ANI invariant potentials, i.e. it descends directly from the ANI architectural line." },
-  { from: "grace", to: "grace_off", label: "GRACE for organics" , description: "GRACE-OFF is a GRACE-architecture MLIP specialised for organic liquids, trained on SPICE v2.0 — the organic-liquids analogue of MACE-OFF for the GRACE family.", edgeConfidence: "verified", edgeSource: "https://chemrxiv.org/doi/10.26434/chemrxiv.15001529", edgeNotes: "Abstract/snippet-level: ChemRxiv paper titled \"GRACE-OFF: ...using the GRACE architecture,\" trained on SPICE v2.0, benchmarked vs MACE-OFF. Direct architecture descent from GRACE. Note GRACE-OFF authors (Picha, Karwounopoulos, Erhard) differ from core GRACE authors (Bochkarev/Lysogorskiy/Drautz), but it is an explicit GRACE-architecture model." },
-  { from: "petmad", to: "omnimol", label: "PET architecture", dashed: true , description: "OmniMol adapts Omnilearned's Point-Edge Transformer — a high-energy-physics jet backbone (Mikuni & Nachman) pretrained on ~1B particle jets — to molecular dynamics via cross-domain transfer learning. This 'PET' is an independently developed HEP architecture that only shares the name/acronym with PET-MAD's atomistic Point Edge Transformer (Pozdnyakov & Ceriotti); it is not the same backbone family, so there is no real lineage from PET-MAD.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: false friend. OmniMol's PET is the Omnilearned HEP 'Point-Edge Transformer' (Mikuni & Nachman, 1B jets); PET-MAD's PET is the atomistic 'Point Edge Transformer' (Pozdnyakov & Ceriotti, spozdn/pet). Same name/acronym, different architecture, authors, and domain; OmniMol traces to OmniLearn/OmniLearned, not PET-MAD. At most benchmark peers, no lineage." },
-  { from: "uma", to: "omnimol", label: "OMol25 dataset", dashed: true , description: "OmniMol is trained on the OMol25 dataset that UMA helped popularise as a universal molecular benchmark; the link is dataset-level rather than architectural.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: OmniMol is a Point-Edge Transformer adapted from Omnilearned (a particle-physics jet foundation model), trained on OMol25; UMA is a separate Meta FAIR GNN/Mixture-of-Linear-Experts model also trained on OMol25. Only link is the shared OMol25 dataset, not architectural descent." },
-
-  // April 2026 — AceFF (TensorNet2 drug-discovery MLIP)
-  { from: "painn", to: "aceff", label: "TensorNet2" , description: "AceFF is built on TensorNet2, a refined vector-scalar equivariant TensorNet that descends from the PaiNN scalar/vector equivariant message-passing line (TensorNet itself was introduced as a vector-scalar architecture in the PaiNN tradition).", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level: AceFF (Acellera 2026) built on TensorNet2, refinement of TensorNet (Simeon/De Fabritiis 2023). Snippets say TensorNet \"starts from PaiNN's simplicity,\" adding rank-2 tensors. Real but multi-hop, diff authors." },
-  { from: "aimnet2", to: "aceff", label: "Charge-aware FF", dashed: true , description: "AceFF includes scalar partial-charge features, neutral charge equilibration, and a long-range Coulomb energy term — the same charge-aware MLIP design pattern AIMNet2 popularised for organic chemistry.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/html/2601.00581v1", edgeNotes: "Abstract/snippet-level: AceFF paper (arXiv 2601.00581) states its TensorNet2 charge handling \"closely follows the approach of AIMNet2\" — partial charges + neutral charge equilibration (NQE) \"as done in AIMNet2\" + long-range Coulomb term. Explicit design-pattern citation; backbone is TensorNet2, not AIMNet2 itself." },
-
-  // April 2026 — MACE-Osaka26 (97-element universal potential incl. actinides)
-  { from: "mace", to: "mace_osaka26", label: "Adds actinides" , description: "MACE-Osaka26 is a multi-domain universal MACE-architecture potential extending the MACE-Osaka series to 97 elements with the new HE26 actinide dataset.", edgeConfidence: "verified", edgeSource: "https://github.com/qiqb-osaka/mace-osaka26", edgeNotes: "Abstract/snippet-level: MACE-Osaka26 explicitly trained using the MACE framework (v0.3.12), a MACE-architecture universal MLIP extending MACE-Osaka24 to 97 elements via the HE26 minor-actinide dataset. Direct architectural descent from MACE confirmed." },
-  { from: "mace_polar1", to: "mace_osaka26", label: "MACE family", dashed: true , description: "Co-membership in the MACE family; both are MACE-architecture extensions developed concurrently in 2026, but they target different goals (polarisable molecular vs broad-element-coverage materials).", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: both are real, independent 2026 MACE-architecture extensions (POLAR-1 arXiv 2602.19411 polarisable molecular/OMol25; Osaka26 arXiv 2603.03223 Kuroda et al., 97-element materials/nuclear). Sibling-only via MACE family; no evidence Osaka26 builds on or cites POLAR-1. Dashed is correct." },
-
-  // April 2026 — MLANet (efficient equivariant GNN with dynamic attention)
-  { from: "eqv2", to: "mlanet", label: "Dynamic Attn" , description: "MLANet is an efficient equivariant GNN with a geometry-aware dual-path dynamic attention mechanism, sitting in the equivariant-attention MLIP lineage that Equiformer V2 popularised.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: MLANet (arXiv 2603.22810, 2026) is an efficient equivariant-attention MLIP that only benchmarks against equivariant models like Equiformer; its \"dynamic attention\" derives from GATv2, not Equiformer V2. No source says \"based on eqv2\" — sibling/paradigm + benchmark only." },
-
-  // April 2026 — EquiEwald (SO(3)-equivariant reciprocal-space long-range potential)
-  { from: "nequip", to: "equiewald", label: "+Reciprocal Ewald" , description: "EquiEwald embeds an Ewald-inspired reciprocal-space formulation inside an irreducible SO(3)-equivariant message-passing framework — i.e. NequIP-style equivariant message passing extended into reciprocal space.", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level (arXiv 2603.18389, Mar 2026): EquiEwald is an irreducible SO(3)-equivariant MPNN with a local message-passing short-range backbone + reciprocal-space Ewald pathway. NequIP is cited as founding member of the SO(3)-equivariant family (grouped w/ Allegro, MACE), not a specific \"based on NequIP\" statement; backbone described generically. Genuine irreps-MP lineage, description accurate." },
-  { from: "mace_polar1", to: "equiewald", label: "Long-range MLIP", dashed: true , description: "MACE-POLAR-1 (MACE group; MACE backbone with real-space polarisable charge/spin densities, trained on OMol25) and EquiEwald (Zhang et al., Shanghai AI Lab/CUHK; SO(3)-equivariant reciprocal-space Ewald over a generic local MP backbone) are independent long-range MLIPs from different groups with no shared architecture, dataset, or lineage — only the common topic of long-range interactions.", edgeConfidence: "speculative", edgeNotes: "Abstract-level: EquiEwald (2603.18389, Zhang et al., Shanghai AI Lab, reciprocal-space Ewald) vs MACE-POLAR-1 (2602.19411, MACE group, polarisable charge/spin density). Different groups/architectures; shared long-range topic only, no citation-as-basis." },
-
-  // March 2026 — AllScAIP (scalable all-to-all attention MLIP, FAIR/UCB/LBNL)
-  { from: "eqv2", to: "allscaip", label: "All-to-All Attn" , description: "AllScAIP (Qu & Krishnapriyan, UC Berkeley) is a scalable, energy-conserving, attention-based MLIP that pairs local self-attention with a global all-to-all node attention layer, and is the successor to EScAIP (the ScAIP family). It is deliberately NON-equivariant, designed as a scalable alternative to equivariant transformers like Equiformer V2 rather than a descendant of them; the connection to EquiformerV2 is a shared benchmark ecosystem (OC20/OMat24/OMol25) and its use as the main equivariant baseline.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: AllScAIP is EScAIP's successor from Krishnapriyan lab (Berkeley), explicitly non-equivariant and positioned AGAINST EquiformerV2 (argues equivariance harms scaling), not descended from it. Real link = shared datasets + EqV2 as baseline/foil, not architecture or lineage." },
-  { from: "uma", to: "allscaip", label: "OMol25 leaderboard", dashed: true , description: "AllScAIP tops the OMol25 leaderboard at release (the same dataset that UMA popularised) while remaining competitive on OMat24 and OC20 — datasets all introduced/used by UMA. The link is shared evaluation/training-data ecosystem.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: AllScAIP (Berkeley, EScAIP lineage) tops OMol25 leaderboard, beating UMA/eSEN baselines; trained on OMol25/OMat24/OC20. Shared-dataset + head-to-head benchmark, not architectural descent from UMA." },
-
-  // April 2026 — MACE-Magnetic (MACE extension with explicit magnetic moments + SOC)
-  { from: "mace", to: "mace_mag", label: "Adds magnetic moments" , description: "MACE-Magnetic extends the MACE framework to magnetic materials by embedding atomic magnetic moments as explicit degrees of freedom alongside positions, with optional spin-orbit coupling.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2604.08143", edgeNotes: "Abstract/snippet-level: arXiv:2604.08143 (magnetic MACE / mMACE) described as \"a straightforward extension of the standard MACE framework,\" embedding magnetic moments as explicit DOFs with spin-orbit coupling; shares authors Csanyi and Ortner with original MACE." },
-  { from: "mace_polar1", to: "mace_mag", label: "MACE family", dashed: true , description: "Co-membership in the MACE family — both are 2026 MACE extensions to additional physical degrees of freedom (charge/spin densities for POLAR-1, magnetic moments and SOC for Magnetic).", edgeConfidence: "speculative", edgeNotes: "Sibling MACE extensions from base MACE: POLAR-1 (2602.19411) adds charge/spin densities for electrostatics; Magnetic (2604.08143, Csanyi/Ortner) adds magnetic moments+SOC. Neither builds on other. Abstract-level." },
-
-  // April 2026 — Allegro-MoE (multifidelity Mixture-of-Experts on Allegro)
-  { from: "allegro", to: "allegro_moe", label: "Mixture-of-Experts" , description: "Allegro-MoE is a multifidelity Mixture-of-Experts framework explicitly built on the strictly-local E(3)-equivariant Allegro architecture, partitioning the simulation cell into regions with experts of different capacity.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2604.26143", edgeNotes: "Abstract-level: arXiv:2604.26143 explicitly frames Allegro-MoE as a multifidelity Mixture-of-Experts built on the strictly-local E(3)-equivariant Allegro architecture, partitioning the domain into regions with experts of differing capacity; uses NequIP/Allegro ecosystem." },
-
-  // April 2026 — MatRIS-MoE (billion-parameter Mixture-of-Experts uMLIP)
-  { from: "matris", to: "matris_moe", label: "MoE Scale" , description: "MatRIS-MoE is a billion-parameter Mixture-of-Experts extension of MatRIS that inserts sparse expert modules around MatRIS's self-attention layer.", edgeConfidence: "probable" },
-
-  // March 2026 — Hi-MLIP (Hessian-informed MLIP via the HINT training protocol)
-  { from: "mace", to: "hi_mlip", label: "+Hessian Training" , description: "Hi-MLIP (ByteDance Seed/Tsinghua/PKU, 2026; arXiv:2603.25373) applies the HINT (Hessian-INformed Training) protocol — Hessian pre-training, configuration sampling, curriculum learning, and a stochastic projected Hessian loss — on an AlphaNet local-frame equivariant backbone, not MACE. MACE appears only as a related-work/benchmark reference.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: multiple searches state Hi-MLIP's backbone is AlphaNet (local-frame equivariant), explicitly contrasted with MACE-style spherical-harmonic tensor-product models. MACE is benchmark/related-work only, not the architectural basis." },
-  { from: "nequip", to: "hi_mlip", label: "NequIP backbone", dashed: true , description: "Hi-MLIP is built on the AlphaNet local-frame-based equivariant GNN backbone, not NequIP; NequIP is cited only as one of several prior rotation-equivariant MLIP architectures, so there is no direct lineage. The label \"NequIP backbone\" is incorrect.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: Hi-MLIP paper (arXiv 2603.25373) explicitly names AlphaNet as backbone, contrasting it with tensor-product models; NequIP only listed as prior related architecture, no NequIP demonstration shown." },
-
-  // SpookyNet (2021) and GEMS (2024) — charge/spin-conditioned transformers
-  { from: "painn", to: "spookynet", label: "Vector + Charge Attn" , description: "SpookyNet is a self-attention message-passing potential with explicit total-charge and spin-multiplicity tokens. It descends from the equivariant scalar/vector message-passing tradition that PaiNN popularised, with attention and explicit electronic conditioning added.", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level: PaiNN (Schütt/Unke/Gastegger, Feb 2021) and SpookyNet (Unke et al., May 2021) share 3 authors and the equivariant low-order-feature MPNN tradition; SpookyNet adds self-attention + charge/spin tokens. No source explicitly says \"based on PaiNN.\"" },
-  { from: "aimnet_nse", to: "spookynet", label: "Charge/Spin Attn", dashed: true , description: "Both AIMNet-NSE and SpookyNet were developed around the same time and inject total charge / spin multiplicity as explicit electronic degrees of freedom into the network. AIMNet-NSE uses an SCF-like message-passing loop; SpookyNet uses self-attention with explicit charge/spin tokens. Sibling charge/spin-aware MLIP lineage.", edgeConfidence: "speculative", edgeNotes: "Snippet-level: SpookyNet (Unke 2021, arXiv 2105.00304) extends PhysNet, cites AIMNet-NSE as related spin/charge approach but uses attention not equilibration. Genuine sibling, not descent; different authors." },
-  { from: "spookynet", to: "gems", label: "Biomolecular FF" , description: "GEMS is a SpookyNet-based biomolecular force-field framework, applying SpookyNet to proteins and condensed-phase biomolecular dynamics with top-down/bottom-up sampling.", edgeConfidence: "verified", edgeSource: "https://www.science.org/doi/10.1126/sciadv.adn4397", edgeNotes: "Abstract/snippet-level: Science Advances GEMS paper and corinwagen blog both state GEMS model is built on SpookyNet architecture; same group (Unke et al.), trained on bottom-up/top-down fragments for proteins/crambin/SARS-CoV RBD. Direct lineage, not benchmark-only." },
-  { from: "spookynet", to: "uma", label: "Charge-conditioned FF", dashed: true , description: "UMA's charge/spin conditioning design pattern — global tokens for total charge and spin multiplicity — was pioneered by SpookyNet (and AIMNet-NSE). The link captures conceptual lineage of charge/spin-aware MLIPs.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: SpookyNet (Unke 2021) pioneered charge Q/spin S conditioning; UMA is built on eSEN, not SpookyNet, but reimplements global charge/spin embedding and cites SpookyNet as prior art. Real but conceptual/indirect design-pattern link, not architectural descent — dashed is appropriate." },
-  { from: "spookynet", to: "mace_polar1", label: "Charge/Spin", dashed: true , description: "MACE-POLAR-1 conditions on total charge/spin within the MACE equivariant message-passing backbone, continuing the charge/spin-aware MLIP lineage SpookyNet pioneered; its specific Fukui/neural charge-equilibration mechanism derives directly from AIMNet-NSE rather than SpookyNet.", edgeConfidence: "probable", edgeNotes: "Abstract-level: MACE-POLAR-1 (arXiv 2602.19411) cites SpookyNet as prior charge/spin-conditioning work; its Fukui equilibration is credited to AIMNet-NSE, so SpookyNet is a conceptual ancestor/co-pioneer, not the direct mechanistic basis." },
-
-  // May 2026 — HIENet (hybrid invariant–equivariant materials foundation model)
-  { from: "eqv2", to: "hienet", label: "Hybrid Inv-Eq", description: "HIENet is a hybrid invariant-equivariant MLIP foundation model (MPtrj-trained) whose equivariant blocks use SevenNet/NequIP-style tensor-product message passing after cheap invariant layers, not EquiformerV2's attention transformer. EquiformerV2 is a same-family sibling and the prior SOTA HIENet benchmarks against and beats on Matbench Discovery (~140% faster), not an architectural ancestor.", edgeConfidence: "speculative", edgeNotes: "Abstract-level: HIENet (2503.05771) uses EquiformerV2 as prior-SOTA baseline it beats (~140% faster); its equivariant layers are tensor-product (SevenNet/NequIP-style), not EqV2 attention. Sibling family, not descent." },
-  { from: "sevennet", to: "hienet", label: "Faster than SevenNet", dashed: true, description: "HIENet (arXiv:2503.05771, Texas A&M) is a hybrid invariant-equivariant MLIP whose equivariant message-passing layers build directly on SevenNet's equivariant design (its InvSevNet variant is an invariant layer added to SevenNet); it benchmarks ~90% faster than SevenNet-l3i5 at improved accuracy, with both trained on MPTrj.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2503.05771", edgeNotes: "Abstract/snippet-level (arXiv:2503.05771): HIENet reports ~90% speedup vs SevenNet-l3i5 AND builds hybrid variants on SevenNet's equivariant designs (InvSevNet), so real architectural lineage, not benchmark-only." },
-
-  // May 2026 — MACE-MH-1 (cross-learning multi-head MACE foundation model)
-  { from: "mace", to: "mace_mh1", label: "Multi-head Replay", description: "MACE-MH-1 enhances the MACE architecture (stronger element weight sharing, non-linear product-basis tensor decomposition) and adds a multi-head replay post-training scheme that unifies inorganic crystals, surfaces, organic chemistry, and molecular crystals in a single MACE foundation model.", edgeConfidence: "verified", edgeSource: "https://github.com/ACEsuit/mace-foundations", edgeNotes: "Abstract/snippet-level: MACE-MH-1 is by the same ACEsuit/MACE team, hosted as a MACE foundation model (mace-foundations repo, HF mace-foundations/mace-mh-1); arXiv 2510.25380 describes enhanced MACE architecture + multi-head fine-tuning with OMAT replay. Direct descent confirmed." },
-  { from: "uma", to: "mace_mh1", label: "Cross-domain", dashed: true, description: "MACE-MH-1 (Batatia, Csanyi et al., arXiv:2510.25380) is a parallel unified molecular/surface/inorganic foundation model targeting the niche UMA pioneered and trained on the same Meta FAIR datasets (OMat24, OMol25, OC20), but built on the MACE backbone with 6 multi-head readouts — a sibling/competitor, not a descendant (UMA itself uses mixture-of-experts, not multi-head).", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: MACE-MH-1 is MACE-team, MACE backbone, multi-head over OMat24/OMol25/OC20 (same Meta datasets as UMA), same unified niche; no \"based on UMA\" claim — parallel + shared-dataset + benchmark, so speculative." },
-
-  // May 2026 — MGNN (moment-graph invariant universal molecular potential)
-  { from: "schnet", to: "mgnn", label: "+Moments", description: "MGNN extends the SchNet-style invariant message-passing framework with Cartesian moment representations of 3D molecular graphs, capturing high-order angular structure without explicit equivariant tensor products.", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level: MGNN (arXiv:2409.15800) is a rotation-invariant MP-GNN (SchNet's invariant paradigm) adding scalar moment contractions over triplets; SchNet is one of ~9 baselines. No explicit \"based on SchNet\" found." },
-  { from: "painn", to: "mgnn", label: "Vector → Moment", dashed: true, description: "MGNN (Moment Graph Neural Network) is a rotation-invariant MPNN whose moment representation derives from Shapeev's Moment Tensor Potentials, not PaiNN. PaiNN, an equivariant scalar/vector MPNN, appears only as a benchmark baseline that MGNN outperforms (~2x lower energy, ~3x lower force error).", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: MGNN paper (arXiv:2409.15800) cites Shapeev's Moment Tensor Potentials as the moment precedent; PaiNN is only a comparison baseline. Different equivariance (MGNN invariant vs PaiNN equivariant), no shared authors/architecture." },
-
-  // April 2026 — HydraGNN-GFM (exascale multi-task PaiNN-based atomistic foundation model)
-  { from: "painn", to: "hydragnn", label: "PaiNN backbone", description: "HydraGNN-GFM uses a PaiNN-based equivariant scalar/vector message-passing backbone selected via DeepHyper hyperparameter optimization on Frontier; PaiNN supplies the underlying interaction representation around which the multi-task heads are organised.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2604.15380", edgeNotes: "Abstract/snippet-level: arXiv 2604.15380 (ORNL, Lupo Pasini et al.) states DeepHyper HPO on Frontier yielded a \"PaiNN-based lead model\"; PaiNN is a supported HydraGNN v4.0 MPNN backbone. Real lineage, not false-friend." },
-  { from: "uma", to: "hydragnn", label: "Multi-task foundation", dashed: true, description: "HydraGNN-GFM is a multi-task atomistic foundation model jointly trained on 16 first-principles datasets covering 85+ elements, sitting in the same multi-domain foundation-model niche that UMA established for atomistic simulation.", edgeConfidence: "speculative" },
-
-  // January 2026 — qNEP (charge-aware neuroevolution potential with dynamic charges)
-  { from: "nep89", to: "qnep", label: "+Dynamic Charges", description: "qNEP extends the NEP framework with environment-dependent partial charges represented per-ion by neural networks of the local descriptor vector and explicit Ewald / particle-particle particle-mesh electrostatics, building on the same neuroevolution-potential descriptor backbone that NEP89 popularised.", edgeConfidence: "probable", edgeNotes: "Abstract-level: qNEP & NEP89 share NEP descriptor backbone, GPUMD codebase, Chalmers/Fan-Erhart group, strong author overlap. qNEP extends NEP framework generally; NEP89 is sibling flagship, not literal parent." },
-  { from: "aimnet_nse", to: "qnep", label: "Charge-aware sibling", dashed: true, description: "Sibling charge-aware MLIP design: qNEP injects environment-dependent partial charges into the NEP descriptor backbone with explicit electrostatics, while AIMNet-NSE injects total charge / spin states into a message-passing backbone via its Neural Spin Equilibration loop.", edgeConfidence: "speculative", edgeNotes: "Abstract-level: qNEP (Fan/Erhart, NEP/GPUMD, materials) and AIMNet2-NSE (Isayev, MPNN, open-shell molecules) share no authors/architecture/dataset—only the charge-aware theme. Thematic sibling, not lineage." },
-
-  // March 2026 — PET-MAD-1.5 (102-element r²SCAN universal PET potential trained on MAD-1.5)
-  { from: "petmad", to: "petmad15", label: "MAD → MAD-1.5 / r²SCAN", description: "PET-MAD-1.5 is the direct successor to PET-MAD from the same EPFL lab-cosmo group: same Point Edge Transformer backbone, retrained at the r²SCAN level on the curated MAD-1.5 dataset that extends elemental coverage from 85 to 102 elements with targeted enrichment of molecules, clusters, surfaces, and low-dimensional structures.", edgeConfidence: "verified", edgeSource: "https://github.com/lab-cosmo/upet/blob/main/README.md", edgeNotes: "Abstract/snippet-level: lab-cosmo upet repo says PET-MAD-1.5 (102 elements, r2SCAN, MAD-1.5) is more robust/accurate than \"previous PET-MAD models\"; UPET succeeds PET-MAD repo. Same PET backbone, same EPFL group. arXiv 2603.02089 (MAD-1.5), 2503.14118 (PET-MAD)." },
-  { from: "mace_osaka26", to: "petmad15", label: "Broad-element uMLIP", dashed: true, description: "Sibling broad-element universal potentials: MACE-Osaka26 reaches 97 elements within the MACE equivariant family; PET-MAD-1.5 reaches 102 elements within the unconstrained PET transformer family. The link captures shared coverage-of-the-periodic-table goals rather than architectural descent.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: MACE-Osaka26 = MACE equivariant family, 97 elem, Osaka QIQB, MPtrj+HE26+OFF23 (arXiv 2603.03223). PET-MAD-1.5 = PET unconstrained transformer, 102 elem, lab-cosmo, r2SCAN MAD. Different arch/authors/datasets; only shared goal, no lineage." },
-
-  // April 2026 — DenSNet (SE(3)-equivariant density-first MLIP / electronic-structure framework)
-  { from: "nequip", to: "densnet", label: "SE(3)-equivariant", description: "DenSNet uses an SE(3)-equivariant message-passing network to predict density coefficients of an atom-centred Gaussian basis, sitting in the same E(3)/SE(3)-equivariant lineage as NequIP but with electron density (rather than energy) as the central learned quantity, from which a second equivariant network derives total energies for MD.", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level: DenSNet (arXiv 2604.24563, 2026) uses an SE(3)-equivariant MPNN for density coefficients + a second equivariant net for energy; paper explicitly credits NequIP as pioneer of equivariant potentials. Genuine equivariant-MPNN family/lineage, but a family citation not a stated direct architectural basis (density side derives from SALTED/Ceriotti lineage)." },
-  { from: "mace_polar1", to: "densnet", label: "Density / electrostatics", dashed: true, description: "Both target electronic / electrostatic observables on top of an MLIP: MACE-POLAR-1 augments MACE with non-self-consistent polarisable charge/spin densities for long-range electrostatics, while DenSNet replaces the energy-first paradigm with a density-first one to expose dipole moments, polarizabilities, and IR spectra directly.", edgeConfidence: "speculative", edgeNotes: "Abstract-level: disjoint authors (Batatia/Csanyi MACE group vs Bogojeski/Muller/Burke/Tuckerman) & architectures (MACE + implicit E/F-learned densities vs standalone SE(3) net on true DFT density). Thematic overlap only." },
-
-  // May 2026 — PET-OAM-XL (extra-large unconstrained PET trained on the OAM data mixture)
-  { from: "petmad", to: "pet_oam_xl", label: "OAM training mix", description: "PET-OAM-XL keeps the unconstrained Point Edge Transformer backbone introduced by PET / PET-MAD and scales it to extra-large capacity, retraining on the OMat24 + sAlex + MPtrj (OAM) data mixture to top the Matbench Discovery leaderboard.", edgeConfidence: "verified", edgeSource: "https://actu.epfl.ch/news/a-new-reference-model-for-machine-learning-driven/", edgeNotes: "Abstract/snippet-level: EPFL & NCCR MARVEL state PET-OAM-XL \"builds on\" PET-MAD; same COSMO lab/authors (Bigi, Pegolo, Mazitov, Ceriotti), same PET backbone, same upet package, OMat24+sAlex+MPtrj mix." },
-  { from: "petmad15", to: "pet_oam_xl", label: "PET family", dashed: true, description: "Sibling 2026 PET releases from the EPFL lab-cosmo group: PET-MAD-1.5 emphasises broad elemental coverage at r²SCAN level, while PET-OAM-XL emphasises raw stability-prediction accuracy via OMat24 pre-training and is positioned as the Matbench Discovery reference model.", edgeConfidence: "verified", edgeSource: "https://nccr-marvel.ch/highlights/COSMO-Matbench-Discovery", edgeNotes: "Abstract/snippet-level: EPFL/NCCR MARVEL say PET-OAM-XL \"builds on the foundations laid by...PET-MAD\" and is \"the latest evolution of a line...that began with PET-MAD\"; both ship in same lab-cosmo/upet package, same PET architecture, shared XL family naming." },
-
-  // May 2026 — AlphaNet (local-frame-based equivariant MLIP)
-  { from: "nequip", to: "alphanet", label: "Local frames", description: "AlphaNet swaps the spherical-harmonic tensor-product machinery used by NequIP-style E(3)-equivariant MLIPs for atom-centred local frames with learnable geometric transitions, retaining equivariance while reducing per-step cost.", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level: AlphaNet (Yin, 2501.07155) positions its local frames as the efficient alternative to NequIP-style spherical-harmonic tensor products; NequIP a named baseline. Contrast/same-family, not direct descent." },
-  { from: "mace", to: "alphanet", label: "Frame vs CG tensors", dashed: true, description: "AlphaNet targets the same Matbench Discovery / OC2M foundation niche as MACE-style equivariant potentials, replacing Clebsch-Gordan tensor products with cheaper local-frame operations to improve scalability.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: AlphaNet (arXiv 2501.07155, npj Comput Mater 2025) is a local-frame equivariant NNIP; primary baseline NequIP, compares vs MACE/MACE-MP-0 on Matbench Discovery/OC2M. Sibling/architectural contrast, not descent from MACE." },
-
-  // May 2026 — TACE (irreducible Cartesian tensor ACE framework)
-  { from: "ace", to: "tace", label: "Cartesian ACE", description: "TACE reformulates the Atomic Cluster Expansion entirely in Cartesian space, decomposing atomic environments into a hierarchy of irreducible Cartesian tensors that recover the same symmetry-consistent invariants and equivariants as the spherical-harmonic ACE without Clebsch-Gordan coefficients.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2509.14961", edgeNotes: "Abstract-level: TACE (Tensor ACE, arXiv 2509.14961, Xu/Xie/Xie/Hu 2025) explicitly \"constructs a controlled many-body hierarchy with atomic cluster expansion (ACE)\" via irreducible Cartesian tensors, CG-free. Distinct from Cheng's CACE. Direct extension of ACE." },
-  { from: "grace", to: "tace", label: "Foundation-scale ACE", dashed: true, description: "Sibling foundation-scale ACE-family MLIPs: GRACE realises a graph implementation of spherical-harmonic ACE while TACE realises an irreducible-Cartesian-tensor implementation of ACE, both released as universal potentials on the Matbench Discovery OAM track.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: both are genuine ACE-family foundation-scale uMLIPs on Matbench Discovery OAM track (GRACE=graph spherical-harmonic ACE, ICAMS/Bochkarev-Drautz; TACE=irreducible Cartesian tensor ACE, Xu/Xie/Hu). Sibling-only — different groups, no evidence TACE descends from or builds on GRACE." },
-  { from: "mace_polar1", to: "tace", label: "Tensorial properties", dashed: true, description: "TACE (Xu, Xie, Xie & Hu; Sep 2025) is a Cartesian irreducible-tensor reformulation of the atomic cluster expansion that predicts tensorial observables (charges, magnetic moments, field response) and adds a Latent Ewald Summation module for long-range electrostatics. It predates MACE-POLAR-1 (Feb 2026) and is an alternative to spherical-harmonic MACE, not a descendant of MACE-POLAR-1.", edgeConfidence: "speculative", edgeNotes: "Abstract-level: TACE (Xu et al., arXiv 2509.14961, Sep 2025) is Cartesian-tensor ACE positioned against spherical MACE; predates MACE-POLAR-1 (2602.19411, Feb 2026, Csanyi). Different groups/architectures; only plain MACE used as a benchmark, MACE-POLAR-1 uses Fukui not LES." },
-
-  // May 2026 — TransIP (non-equivariant Transformer with latent SO(3) equivariance, OMol25)
-  { from: "orbmol", to: "transip", label: "OMol25 dataset", dashed: true, description: "Sibling non-equivariant molecular MLIPs trained on the OMol25 dataset: OrbMol uses the Orb graph-network backbone with learnt rotation-invariance via augmentation, while TransIP uses a generic Transformer backbone that acquires SO(3)-equivariance through a latent embedding-space objective rather than via data augmentation.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: both are non-equivariant molecular MLIPs trained on OMol25, but no lineage — OrbMol=Orb graph-net, TransIP=Transformer+contrastive latent-equivariance; TransIP's augmentation baseline is its own TransAug, not OrbMol. Different authors/architectures; shared-dataset sibling only." },
-  { from: "nequip", to: "transip", label: "Latent vs constrained eq.", dashed: true, description: "TransIP contrasts with NequIP-style E(3)-equivariant MLIPs by removing all explicit architectural equivariance constraints (no spherical harmonics, no Clebsch-Gordan tensor products) and instead training a generic Transformer to satisfy SO(3)-equivariance through an embedding-space alignment objective.", edgeConfidence: "speculative", edgeNotes: "Abstract-level: TransIP (arXiv 2510.00027) is a non-equiv Transformer learning latent SO(3)-eq; NequIP is the explicit-eq archetype it contrasts, not cited-as-basis or benchmarked (baselines eSEN/eSCN/GemNet-OC). Contrast, not descent." },
-  { from: "uma", to: "transip", label: "fairchem foundation", dashed: true, description: "TransIP builds on top of the fairchem framework introduced alongside Meta FAIR's UMA family, and follows UMA's OMol25-centred molecular foundation-model recipe while replacing the constrained-equivariant Mixture-of-Linear-Experts backbone with an unconstrained Transformer.", edgeConfidence: "probable", edgeNotes: "Abstract-level: TransIP (arXiv:2510.00027, Oxford/Bronstein et al.) trained on OMol25 via the fairchem package, same FAIR Chemistry infra as UMA. Shared dataset+framework, not direct UMA descent; UMA not a baseline (eSEN/eSCN/GemNet-OC are)." },
-
-  // May 2026 — MatterSim-MT (multi-task extension of the MatterSim foundation MLIP)
-  { from: "mattersim", to: "mattersim_mt", label: "+Multi-task heads", description: "MatterSim-MT extends the MatterSim foundation MLIP from Microsoft Research with multi-task prediction heads for Bader charges, magnetic moments, Born effective charges, and dielectric matrices on top of the same shared 89-element, 0-5000 K, 0-1000 GPa atomistic backbone — keeping MatterSim as the underlying potential-energy-surface predictor.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2605.07927", edgeNotes: "Abstract/snippet-level: arXiv 2605.07927 and Microsoft Research blog explicitly describe MatterSim-MT as a multi-task extension of the MatterSim foundation MLIP, same shared backbone (89 elements, 5000 K, 1000 GPa), adding heads for Bader charges, magnetic moments, Born effective charges, dielectric matrices. Direct descent, same group." },
-  { from: "uma", to: "mattersim_mt", label: "Multi-domain foundation", dashed: true, description: "Independent, parallel multi-task atomistic foundation models from different labs, not a lineage: Meta FAIR's UMA uses a Mixture-of-Linear-Experts backbone trained jointly across OC20/OMat24/OMol25/ODAC23/OMC25, while Microsoft's MatterSim-MT adds multi-task property heads on top of its own M3GNet/Graphormer MatterSim backbone. Related only as conceptual peers / benchmark competitors, with no shared architecture, dataset, authorship, or descent.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: UMA (arXiv 2506.23971, Meta, MoLE) and MatterSim-MT (arXiv 2605.07927, Microsoft, M3GNet/Graphormer) are different-lab, different-architecture efforts. MatterSim-MT extends MatterSim, not UMA. Only conceptual/benchmark-peer link, not lineage." },
-
-  // May 2026 — FeNNix-Bio1 (force-field-enhanced biomolecular foundation MLIP, Sorbonne / Qubit)
-  { from: "allegro", to: "fennix_bio1", label: "Allegro embedding", description: "FeNNix-Bio1 uses an Allegro strictly-local E(3)-equivariant embedding (scalar + equivariant channels up to l_max=2, three interaction layers, 5.3 Å cutoff) as the neural backbone of its FENNIX hybrid ML + force-field architecture.", edgeConfidence: "verified", edgeSource: "https://chemrxiv.org/doi/10.26434/chemrxiv-2025-f1hgn", edgeNotes: "Abstract/snippet-level: sources state FeNNix-Bio1 uses an Allegro E(3)-equivariant local embedding (256 scalar features, 16 equivariant channels, l_max=2, 3 interaction layers, 5.3 Å cutoff) as neural backbone within its FENNIX force-field-enhanced framework. Description matches exactly. Direct architectural dependency, not a false friend." },
-  { from: "mace_off", to: "fennix_bio1", label: "Biomolecular FF", dashed: true, description: "FeNNix-Bio1 (Qubit Pharmaceuticals/Piquemal, FeNNol library) targets the same SPICE2-trained transferable organic/biomolecular niche as MACE-OFF, but is an independent model built on a range-separated equivariant transformer (RaSTER) with explicit force-field physics (ZBL, charge-equilibration Coulomb, dispersion) — not an Allegro or MACE backbone; it benchmarks against MACE-OFF rather than descending from it.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: FeNNix-Bio1 (Qubit/Piquemal, FeNNol) is an independent SPICE2-trained model using a RaSTER equivariant transformer, not Allegro; benchmarks vs MACE-OFF (Csanyi/MACE) as prior SOTA, not a descendant. Sibling/same-niche." },
-  { from: "aimnet2", to: "fennix_bio1", label: "Charge-aware FF", dashed: true, description: "FeNNix-Bio1 inherits the charge-aware MLIP design pattern AIMNet2 popularised for organic chemistry — fluctuating atom-centred partial charges plus an explicit long-range Coulomb energy term — and combines it with explicit dispersion and ZBL repulsion inside the FENNIX hybrid framework.", edgeConfidence: "speculative" },
-
-  // ---------------------------------------------------------------------------
-  // HISTORICAL EDGES — added in May 2026 alongside the 2017–2024 backfill
-  // ---------------------------------------------------------------------------
-
-  // DTNN (2017) — precursor to SchNet from the same Schütt/Tkatchenko/Müller group
-  { from: "dtnn", to: "schnet", label: "Continuous filters", description: "SchNet is the direct successor to DTNN from the same Schütt/Tkatchenko/Müller group, replacing DTNN's tensorised pairwise interaction blocks with continuous-filter convolutions while keeping the per-element embedding and energy-decomposition framework.", edgeConfidence: "verified", edgeSource: "https://ar5iv.labs.arxiv.org/html/1712.06113", edgeNotes: "Abstract/snippet-level: SchNet paper (Schütt et al.) explicitly states SchNet is \"a variant of the earlier proposed Deep Tensor Neural Networks (DTNN),\" sharing atom embeddings, interaction refinements, and atom-wise energy contributions; continuous-filter convolutions replace DTNN's tensor interaction layers (a special case of factorized tensor layers). Same group." },
-
-  // CGCNN (2018) — foundational crystal-graph network
-  { from: "cgcnn", to: "megnet", label: "Crystal Graph", description: "MEGNet generalises the CGCNN crystal-graph framework to molecules and crystals jointly with global state attributes, sitting in the direct CGCNN crystal-graph lineage.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/1812.05055", edgeNotes: "Abstract/snippet-level: MEGNet paper (Chen, Ong et al. 2019) explicitly presents graph networks as a generalization/superset of CGCNN and MPNN, using the crystal-graph rep plus added global-state attributes to jointly model molecules and crystals. Real primary lineage, not benchmark-only." },
-  { from: "cgcnn", to: "alignn", label: "+Line Graph", dashed: true, description: "ALIGNN (Choudhary & DeCost, 2021) extends CGCNN's periodic crystal-graph representation (an atom-bond multigraph) by adding a line graph whose nodes are bonds and whose edges encode bond angles, bringing three-body angular information into message passing; its graph convolution is a variant of the CGCNN update.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2106.01829", edgeNotes: "Abstract/snippet-level: ALIGNN paper states its convolution is \"similar to the CGCNN update\" and uses the CGCNN-style periodic crystal multigraph, adding a line graph for bond angles. Explicit lineage, not benchmark-only." },
-  { from: "cgcnn", to: "gnome", label: "Crystal-graph MLIP", dashed: true, description: "GNoME's discovery pipeline relies on graph-network MLIPs trained on crystal graphs in the CGCNN tradition, with active learning closing the loop between DFT and graph-network energy prediction.", edgeConfidence: "speculative" },
-
-  // MEGNet (2019) — Materials Virtual Lab predecessor to M3GNet
-  { from: "megnet", to: "m3gnet", label: "+3-body", description: "M3GNet from the same Materials Virtual Lab group extends MEGNet's joint molecule/crystal graph network with explicit three-body interactions and stress prediction for MLIPs.", edgeConfidence: "verified", edgeSource: "https://matgl.ai/matgl.models.html", edgeNotes: "Abstract/snippet-level: MatGL docs and MVL repo state M3GNet incorporates 3-body interactions into the MEGNet architecture, adding atom coords + lattice matrix for forces/stress; same authors (Chen & Ong, Materials Virtual Lab). Direct successor." },
-
-  // PhysNet (2019) — charge-aware molecular potential, precursor to SpookyNet
-  { from: "physnet", to: "spookynet", label: "Charge/Dipole", description: "SpookyNet inherits PhysNet's modular charge/dipole/electrostatic energy decomposition (both from collaborators in the Unke/Müller circle) and adds self-attention with explicit total-charge and spin-multiplicity tokens.", edgeConfidence: "verified", edgeSource: "https://www.nature.com/articles/s41467-021-27504-0", edgeNotes: "Abstract/snippet-level: SpookyNet paper states its NN+analytical long-range method is \"inspired by PhysNet\"; same first author Unke (PhysNet Unke&Meuwly 2019; SpookyNet Unke et al 2021). Shared charge/dipole/electrostatic+dispersion decomposition." },
-  { from: "physnet", to: "aimnet", label: "Charge-aware MLIPs", dashed: true, description: "PhysNet and AIMNet developed concurrently as charge-aware molecular potentials with learnable atomic charges plus Coulomb correction; sibling architectures rather than direct descendants.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: PhysNet (Unke/Meuwly, MPNN, 2019) and AIMNet (Zubatyuk/Isayev, 2019) are concurrent charge-aware potentials but different backbones/authors; AIMNet's actual lineage is ANI (uses ANI symmetry functions), not PhysNet. Sibling/conceptual only, no descent." },
-
-  // Cormorant (2019) — early end-to-end SO(3)-equivariant network
-  { from: "cormorant", to: "nequip", label: "Equivariant precursor", dashed: true, description: "Cormorant (Anderson, Hy, Kondor 2019) was an early SO(3)-equivariant molecular network using Clebsch-Gordan tensor products on irreps; NequIP uses the same equivariant tensor-product machinery but is built directly on Tensor Field Networks, with Cormorant a cited contemporaneous sibling rather than its backbone.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: NequIP paper (2101.03164) lists TFN, Cormorant, NequIP together and states it builds upon TFN; Cormorant cited as prior small-molecule equivariant work, i.e. sibling/precursor, not direct architectural ancestor." },
-  { from: "tfn", to: "cormorant", label: "Parallel SO(3)", dashed: true, description: "Cormorant and Tensor Field Networks were developed in parallel in 2018-2019 as the two early frameworks for SO(3)-equivariant point-cloud/molecular networks using spherical harmonics and Clebsch-Gordan tensor products.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: siblings in the SO(3)-equivariant family (spherical harmonics + Clebsch-Gordan); Cormorant (Anderson/Hy/Kondor 2019) cites TFN (Thomas 2018) but descends primarily from Kondor's own N-body Nets/Clebsch-Gordan Nets, not TFN. Sibling-only, correctly dashed." },
-
-  // EGNN (2021) — simple E(n)-equivariant baseline
-  { from: "painn", to: "egnn", label: "Scalar/vector", dashed: true, description: "EGNN and PaiNN were proposed concurrently (both ICML 2021) as lightweight scalar/vector equivariant message-passing alternatives to higher-order tensor methods; sibling architectures rather than direct descendants.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: both arXiv Feb 2021 (PaiNN 2102.03150; EGNN 2102.09844) and ICML 2021; both lightweight equivariant MPNNs avoiding higher-order tensors. Concurrent siblings, no descent between them." },
-
-  // NEP (2021) — original Neuroevolution Potential
-  { from: "bpnn", to: "nep_orig", label: "HDNNP + NES", description: "NEP sits in the Behler-Parrinello high-dimensional NN potential family — per-element neural networks on local descriptors — but replaces gradient-based training with a separable natural-evolution strategy for raw GPU throughput in GPUMD.", edgeConfidence: "probable" },
-  { from: "nep_orig", to: "nep89", label: "+89 elements", description: "NEP89 is a direct universal extension of the original NEP framework, scaling the same NEP descriptor + neuroevolution training recipe to 89-element coverage with a curated DFT dataset.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2504.21286", edgeNotes: "Abstract/snippet-level: NEP89 explicitly a universal NEP model — same Chebyshev/Legendre descriptor + shallow NN + natural-evolution (neuroevolution) training in GPUMD, from Zheyong Fan's group; scaled to 89 elements. Direct family descent." },
-  { from: "nep_orig", to: "qnep", label: "+Dynamic charges", dashed: true, description: "qNEP extends the NEP framework with environment-dependent partial charges and explicit Ewald electrostatics, building directly on the NEP descriptor backbone introduced by Fan et al. in 2021.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2601.19034", edgeNotes: "Abstract/snippet-level: qNEP described as \"a direct extension of NEP,\" charges predicted via NN on the local descriptor \"analogous to the NEP site-energy model,\" same GPUMD package/Chalmers group; original NEP = Fan et al. 2021." },
-  { from: "nep_orig", to: "orion", label: "Organic NEP", dashed: true, description: "ORION is an organic-chemistry universal force field built within the NEP framework that the original NEP paper introduced.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2604.05769", edgeNotes: "Abstract/snippet-level: ORION paper (arXiv 2604.05769, Dral group, Xiamen) states it is \"developed within the Neuroevolution Potential (NEP) framework\"; code in GPUMD repo (the NEP implementation). Real architectural lineage, matches \"Organic NEP\"." },
-
-  // PFP (2022) — first universal NNP
-  { from: "pfp_orig", to: "pfp_v8", label: "v1 → v8", description: "PFP v8 is the eighth generation of the Preferred Potential, descending directly from the original PFP introduced in 2022 with successive accuracy / coverage / speed improvements and a switch to r2SCAN reference data.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/html/2603.11063", edgeNotes: "Abstract/snippet-level: PFP v8 (\"Matlantis-PFP v8\", arXiv 2603.11063) is same TeaNet-based Preferred Potential family from Preferred Networks as original PFP (arXiv 2106.14583, Nat Commun 2022); v8 adds r2SCAN reference data. Direct successor via version numbering (v7 released 2024)." },
-  { from: "m3gnet", to: "pfp_orig", label: "Universal NNP", dashed: true, description: "Sibling first-generation universal NNPs released around 2022: PFP and M3GNet were the two earliest universal MLIPs covering >40 elements, developed in parallel for industrial (PFP) and academic (M3GNet) deployment.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: PFP (arXiv 2106.14583, 2021, TeaNet-based, Preferred Networks) and M3GNet (arXiv 2202.02450, 2022, 3-body graph net, Chen/Ong) are independent contemporaries. Different backbone, authors, dataset; PFP actually predates M3GNet. No descent, no shared arch/dataset. Sibling/first-gen-universal-NNP only." },
-  { from: "pfp_orig", to: "mattersim", label: "Universal NNP family", dashed: true, description: "MatterSim from Microsoft sits in the same universal-NNP niche that PFP established as the first commercial universal MLIP; the link captures shared positioning rather than architectural descent.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: PFP uses TeaNet (Preferred Networks/Matlantis); MatterSim uses M3GNet+Graphormer (Microsoft, Han Yang et al., arXiv 2405.04967). No shared architecture/dataset/team; only co-listed in benchmarks. Positioning/category link, not lineage." },
-
-  // Equiformer V1 (2022) — direct ancestor of Equiformer V2
-  { from: "tfn", to: "equiformer_v1", label: "+Attention", description: "Equiformer V1 combines graph attention with TFN-style E(3)-equivariant tensor representations and depthwise tensor-product MLPs; explicit successor to TFN-style equivariant convolutions with attention added.", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level: Equiformer (Liao & Smidt, arXiv:2206.11990) uses TFN-style irreps tensor-product convolutions (depthwise tensor products) plus added equivariant graph attention; Smidt co-authored both TFN and Equiformer (shared-author successor). Genuine primary lineage; label \"+Attention\" accurate." },
-  { from: "equiformer_v1", to: "eqv2", label: "v1 → v2", description: "Equiformer V2 is the direct higher-degree successor to Equiformer V1 from the same MIT Atomic Architects / Meta FAIR collaboration, scaling the equivariant attention to higher-degree spherical representations using eSCN convolutions.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2306.12059", edgeNotes: "Abstract-level: EquiformerV2 (arXiv 2306.12059, ICLR 2024) explicitly names Equiformer as its predecessor, replacing SO(3) with eSCN convolutions for higher degrees; shared authors Liao & Smidt (MIT Atomic Architects) + Wood/Das (Meta FAIR); repo atomicarchitects/equiformer_v2." },
-
-  // SCN / eSCN (2022/2023) — Meta FAIR Spherical Channels lineage
-  { from: "scn", to: "escn", label: "SO(3)→SO(2)", description: "eSCN is a direct refinement of SCN that reduces SO(3) tensor-product convolutions to SO(2) by aligning each pair to a common rotation axis, dramatically lowering the cost of high-degree equivariant convolutions.", edgeConfidence: "verified", edgeSource: "https://proceedings.mlr.press/v202/passaro23a.html", edgeNotes: "Abstract/snippet-level: eSCN (Passaro & Zitnick, ICML 2023) explicitly builds on SCN (Zitnick et al. 2022); shared author Zitnick, same OC-20/OC-22 family, reduces SO(3) tensor products to SO(2)." },
-  { from: "escn", to: "eqv2", label: "Backbone", description: "Equiformer V2 explicitly uses eSCN convolutions as its high-degree spherical convolutional backbone, citing eSCN as the convolution operator that makes higher-degree representations efficient.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2306.12059", edgeNotes: "Abstract/snippet-level: EquiformerV2 abstract states it replaces expensive SO(3) convolutions with efficient eSCN convolutions to scale to higher-degree reps (O(L^6)->O(L^3)); eSCN is its high-degree convolutional backbone. Direct primary lineage confirmed." },
-  { from: "gemnet", to: "scn", label: "OC20 lineage", dashed: true, description: "SCN and GemNet-OC are sibling Meta FAIR OC20 models rather than a direct architectural lineage; SCN (per-atom spherical-harmonic \"spherical channels\" rotated by edge orientation) surpassed GemNet-OC's directional/geometric message passing to reach SOTA on OC20.", edgeConfidence: "speculative", edgeNotes: "Abstract-level: SCN (2206.14331) & GemNet-OC (OpenReview u8tvSxm4Bs) share FAIR authors + OC20; SCN is a distinct spherical-channel arch that beat GemNet-OC, not derived from it. GemNet uses directional MP, not spherical MP." },
-
-  // SO3krates (2022) — equivariant attention for arbitrary length scales
-  { from: "tfn", to: "so3krates", label: "+Attention scales", description: "SO3krates builds on the SO(3)-equivariant spherical-harmonic representation pioneered by TFN, but replaces TFN-style tensor-product convolutions with a Euclidean self-attention filter (invariant scalar attention plus an equivariant filter) that avoids expensive tensor products and adds attention over arbitrary length scales.", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level: SO3krates uses SH/Clebsch-Gordan equivariant machinery from TFN's family but explicitly REPLACES SO(3) convolutions/tensor products with attention. Real lineage (same SO(3)-equivariant SH family), but positioned as efficiency alternative; no source says \"based on TFN\" outright." },
-  { from: "spookynet", to: "so3krates", label: "Long-range MLIPs", dashed: true, description: "SO3krates and SpookyNet share an emphasis on long-range / electronic-structure-aware MLIPs; SpookyNet uses self-attention with charge/spin tokens, SO3krates uses equivariant attention factorised across length scales. Both contributed to the long-range MLIP design space.", edgeConfidence: "probable", edgeNotes: "Snippet-level: Unke & Müller co-author both (SpookyNet 2021 Nat Commun; SO3krates 2022 NeurIPS). Both attention-based long-range MLIPs; SO3krates benchmarks vs SpookyNet. Same-lab sibling, not strict descent." },
-
-  // ViSNet (2022) — vector-scalar message passing
-  { from: "painn", to: "visnet", label: "Vector-scalar", description: "ViSNet generalises PaiNN's scalar/vector equivariant message passing with vector-scalar interactive update rules that capture geometric information without explicit higher-order tensor algebra.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2210.16518", edgeNotes: "Abstract/snippet-level: ViSNet paper (arXiv 2210.16518) explicitly treats PaiNN's scalar/vector equivariant message passing as a case its ViS-MP generalizes; uses inner products (not Clebsch-Gordan), matching description. Same vector-scalar equivariant lineage." },
-
-  // DPA-1 (2022) — bridge between DeepMD and DPA-2
-  { from: "deepmd", to: "dpa1", label: "+Attention", description: "DPA-1 introduces an attention layer to the DeepMD descriptor framework as the first attention-based, pretrained Deep Potential model; the direct attention-augmented successor to DeepMD.", edgeConfidence: "verified", edgeSource: "https://docs.deepmodeling.com/projects/deepmd/en/v3.1.0/autoapi/deepmd/dpmodel/descriptor/dpa1/index.html", edgeNotes: "Abstract/snippet-level: DPA-1 titled \"Attention-based Deep Potential Model\" (Deep Potential = DeepMD lineage); same core authors (Han Wang, Linfeng Zhang); se_atten descriptor ships inside DeePMD-kit (deepmd.dpmodel.descriptor.dpa1). Direct attention-augmented successor." },
-  { from: "dpa1", to: "dpa2", label: "v1 → v2", description: "DPA-2 is the direct second-generation successor to DPA-1 from the DeepModeling team, retaining DPA-1's pretrained descriptor + attention design while expanding to multi-task heads and broader cross-domain pretraining.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2312.15492", edgeNotes: "Abstract/snippet-level: DPA-2 (arXiv 2312.15492, npj Comput Mater 2024) is the DeepModeling successor to DPA-1 (arXiv 2208.08236); its repinit block is essentially DPA-1's backbone, extended with repformer layers + multi-task pretraining." },
-
-  // MACE-MP-0 (2023/2024) — first MACE foundation model
-  { from: "mace", to: "mace_mp0", label: "+MPtrj foundation", description: "MACE-MP-0 is the first MACE foundation model: the MACE architecture trained on the Materials Project trajectory dataset (MPtrj) for broadly transferable accuracy across inorganic crystals, surfaces, defects, and molecular crystals.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2401.00096", edgeNotes: "Verified 2026-06-11 (abstract-level): MACE-MP-0 is a single MACE-architecture potential trained on MPtrj." },
-  { from: "mace_mp0", to: "mace_osaka26", label: "MACE foundation lineage", description: "MACE-Osaka26 is a MACE-architecture universal MLIP (arXiv 2603.03223, qiqb-osaka) trained from scratch on the MACE-Osaka24 data (MPtrj + OFF23) plus the new HE26 heavy-element/actinide dataset, reusing the same MPtrj corpus and following MACE-MP-0's training recipe to reach 97 elements — a sibling foundation model in the MACE family rather than a direct fine-tune of MACE-MP-0.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/2603.03223", edgeNotes: "Abstract/snippet-level: arXiv 2603.03223 states training \"followed the hyperparameters, cost functions, and optimizers of MACE-MP-0\"; shares MACE architecture + MPtrj dataset; benchmarked vs MP-0. Trained from scratch, not fine-tuned from MP-0." },
-  { from: "mace_mp0", to: "mace_mh1", label: "Multi-head replay", dashed: true, description: "MACE-MH-1 (Batatia, Csanyi et al.) is a later-generation MACE foundation model built on the OMat24-pretrained mace-omat-1 backbone with an enhanced MACE architecture (stronger element weight sharing, non-linear product-basis tensor decomposition) and a multi-head replay post-training scheme. MPtrj -- MACE-MP-0's training data -- enters only as one of its six readout heads, not as its backbone.", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level: arXiv 2510.25380 and HF mace-foundations/mace-mh-1 state MH-1 is pretrained on OMat24 (mace-omat-1 backbone), multi-head-replay fine-tuned; MPtrj is one of 6 heads. Same group as MP-0, so real family lineage, but not \"builds on MP-0 backbone.\"" },
-  { from: "mace_mp0", to: "mace_mag", label: "Adds magnetism", dashed: true, description: "MACE-Magnetic builds on the MACE-MP foundation-model framework, extending the universal MACE backbone with explicit atomic magnetic moments and optional spin-orbit coupling for magnetic materials.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2604.08143", edgeNotes: "Abstract-level: mMACE (arXiv 2604.08143, Csanyi/Ortner/ACEsuit team) extends baseline MACE with spin-aware layers (SpinProductBlock), fine-tunes from MACE foundation models; adds magnetic moments + optional SOC. FMs cited are MATPES/MP-ALOE (same MACE-MP family)." },
-  { from: "mace_mp0", to: "mace_polar1", label: "Adds polarisation", dashed: true, description: "MACE-POLAR-1 extends the MACE foundation-model line with non-self-consistent polarisable charge/spin densities and Fukui equilibration; descends from the MACE-MP family rather than the bare MACE architecture.", edgeConfidence: "speculative" },
-
-  // MACE-OFF (2023) — organic foundation MACE
-  { from: "mace", to: "mace_off", label: "Organic FF", description: "MACE-OFF is the organic-chemistry sibling of MACE-MP-0: the MACE architecture trained on SPICE quantum-chemistry data for transferable molecular dynamics across H, C, N, O, F, P, S, Cl, Br, I.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2312.15211", edgeNotes: "Abstract-level: MACE-OFF23 explicitly \"based on the MACE architecture,\" same core authors (Batatia, Kovacs, Csanyi), trained on ~85% of SPICE v1 + QMugs. Direct architectural descent, not a false friend." },
-  { from: "mace_mp0", to: "mace_off", label: "MACE foundation pair", dashed: true, description: "MACE-MP-0 (materials, MPtrj, 89 elements) and MACE-OFF (organic, SPICE, 10 elements) are sibling MACE foundation models released by overlapping author teams as the materials and organic universal MACE potentials.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: both use MACE architecture, share core authors (Batatia, Kovacs, Csanyi); MACE-OFF=SPICE/10 elem, MACE-MP-0=MPtrj/89 elem. Genuine siblings, not descent (MACE-OFF arXiv 2312 predates MACE-MP-0 arXiv 2401)." },
-  { from: "mace_off", to: "grace_off", label: "Organic foundation analog", dashed: true, description: "GRACE-OFF is the GRACE-architecture analog of MACE-OFF for organic liquids — a direct conceptual sibling using the same SPICE-style organic universal-MLIP recipe within the GRACE rather than MACE family.", edgeConfidence: "verified", edgeSource: "https://chemrxiv.org/doi/full/10.26434/chemrxiv.15001529/v1", edgeNotes: "Abstract/snippet-level: ChemRxiv \"GRACE-OFF ... organic liquids using the GRACE architecture,\" trained on SPICE v2.0, explicitly benchmarked against and framed as improving on MACE-OFF (incl. MACE-OFF24(M)); borrows -OFF naming and SPICE recipe. Genuine GRACE-architecture organic analog/sibling, not benchmark-only." },
-
-  // GNoME (2023) — DeepMind universal materials GNN
-  { from: "m3gnet", to: "gnome", label: "Universal materials GNN", dashed: true, description: "GNoME and M3GNet are sibling universal materials GNNs from 2022-2023; both target broad-coverage stable-structure prediction, with GNoME scaling active-learning-coupled NNP-driven discovery to 2.2M new crystal structures (380k stable).", edgeConfidence: "speculative" },
-  { from: "gnome", to: "mattersim", label: "Materials discovery", dashed: true, description: "MatterSim (Microsoft; M3GNet+Graphormer backbones, trained on its own active-learning-generated DFT data) and GNoME (Google DeepMind; custom GNN discovery pipelines) are independent, contemporaneous universal-materials efforts sharing no architecture, dataset, or authorship. The link is a same-niche parallel, not a lineage or descent.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: distinct orgs, architectures (M3GNet+Graphormer vs custom GNN), and datasets; MatterSim never cites GNoME as a basis. Both merely use active-learning+DFT in the same niche. No descent/shared-family lineage." },
-
-  // MPNICE (2025) — Schrödinger charge-aware invariant MP MLIP
-  { from: "aimnet2", to: "mpnice", label: "Charge-aware MP", description: "MPNICE extends the charge-aware message-passing MLIP design popularised by AIMNet2 — invariant local messaging with an explicit iterative charge-equilibration step and long-range Coulomb electrostatics — to an 89-element pretrained model family from Schrödinger.", edgeConfidence: "probable", edgeNotes: "Abstract-level: MPNICE (arXiv 2505.06462, Schrodinger, Weber et al.) = invariant MP + iterative Qeq-approx charges + long-range Coulomb; cites/benchmarks AIMNet2 (Isayev). Same charge-aware MP paradigm, not direct descent (diff team, classical Qeq vs neural NQE)." },
-  { from: "bpnn", to: "mpnice", label: "HDNNP + Qeq", dashed: true, description: "MPNICE (Message Passing Network with Iterative Charge Equilibration; Schrödinger) is an invariant message-passing potential that inherits Behler-Parrinello atomic energy decomposition and AEV-style local descriptors, and adds an iterative charge-equilibration (Qeq) head with explicit long-range Coulomb electrostatics in the fourth-generation HDNNP spirit.", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level: MPNICE paper (arXiv 2505.06462) describes per-atom energy decomposition + AEV descriptors (BP/ANI-derived) plus iterative Qeq + long-range Coulomb (4G-HDNNP concept). Real lineage, but backbone is message passing; no source says verbatim \"based on BPNN.\"" },
-
-  // OMNI-P1 (2025) — Multi-fidelity universal organic ANI-family potential
-  { from: "ani", to: "omni_p1", label: "Multi-fidelity", description: "OMNI-P1 is the All-in-One ANI (AIO-ANI) network from the Dral group: a single ANI-family invariant-descriptor potential simultaneously trained on multiple quantum-chemical levels (semi-empirical, DFT, CCSD(T)/CBS) so one model spans QC fidelities for organic chemistry.", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level: OMNI-P1 = AIO-ANI (Chen & Dral). Sources say it was \"built based on TorchANI\" using ANI-AEV descriptors + a QC-level feature, trained multi-fidelity on ANI-1x/ANI-1ccx (semi-empirical/DFT/CCSD(T)). Genuine ANI-family/shared-architecture lineage; ANI-2x is the flagship ANI sibling but is not cited as the specific basis." },
-  { from: "omni_p1", to: "omni_p2x", label: "OMNI family", description: "OMNI-P2x is the excited-state successor to OMNI-P1 in the Dral-group OMNI series; both build on the ANI (AEV) invariant-descriptor backbone, with P1 using all-in-one (AIO-ANI) multi-QC-level ground-state learning and P2x combining that all-in-one learning with MS-ANI multi-state learning to extend the design to molecular excited states.", edgeConfidence: "verified", edgeSource: "https://www.nature.com/articles/s41467-026-71380-5", edgeNotes: "Abstract/snippet-level: OMNI-P2x paper (Dral group) explicitly states it extends OMNI-P1's all-in-one learning, combining it with MS-ANI multi-state learning for excited states; same series (\"omnipotential-2x\")." },
-
-  // MACE4IR / MACE4IRmol (2025) — MACE foundation model for IR spectroscopy
-  { from: "mace", to: "mace4ir", label: "+Dipole head", description: "MACE4IR pairs two MACE E(3)-equivariant networks — one predicting energies/forces, one predicting atomic dipole moments — to deliver foundation-scale molecular infrared spectra; MACE supplies the underlying equivariant message-passing backbone.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2508.19118", edgeNotes: "Abstract/snippet-level: MACE4IR (arXiv:2508.19118) explicitly \"constructed atop the MACE architecture,\" training two MACE nets — MACE-EF (energy/force) and MACE-D (dipole) — for IR spectra. Direct descent confirmed; description accurate." },
-  { from: "mace_off", to: "mace4ir", label: "Molecular MACE foundation", dashed: true, description: "MACE-OFF (Csányi group, SPICE-trained, ~10 organic elements H/C/N/O/P/S/F/Cl/Br/I, with a dipole variant MACE-OFF23-μ for IR/vibrational spectra) and MACE4IR (Bhatia/Krejci/Botti/Rinke/Marques, QCML-trained, ~80 elements, two separate MACE models for energy-forces and dipoles) are independent sibling molecular MACE foundation models: they share the MACE architecture but were built by different teams on different data, so neither directly descends from the other.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: both are MACE-based molecular IR/dipole models but from different groups (MACE-OFF=Csányi/SPICE/~10 elts; MACE4IR=Marques-Rinke/QCML/~80 elts). Sibling-only via shared MACE backbone, not a descent; MACE-OFF23-μ already does dipole/IR. Current desc's \"~80 elements\" is wrong for MACE-OFF." },
-
-  // Geodite (2026) — Equivariant MP without Clebsch-Gordan tensor products
-  { from: "mace", to: "geodite", label: "No tensor products", description: "Geodite removes the Clebsch-Gordan tensor products that drive the cost of MACE/NequIP-style E(3)-equivariant message passing, replacing them with cheaper geometric operations while keeping equivariance, and adds ZBL + smooth attenuation priors for a well-behaved potential energy surface.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2601.15492", edgeNotes: "Abstract/snippet-level: Geodite (IBM Research, arXiv 2601.15492 \"Equivariant Interatomic Potentials without Tensor Products\") explicitly removes CG tensor products from the MACE/NequIP-style E(3)-equivariant message-passing paradigm, using inner products of steerable features + ZBL/smooth-attenuation priors. Same architectural family; MACE named as tensor-product baseline. Not same authors/direct code fork; relationship is paradigm-response within the equivariant MP family." },
-  { from: "nequip", to: "geodite", label: "Equivariant precursor", dashed: true, description: "Geodite is part of the NequIP/MACE E(3)-equivariant message-passing lineage but explicitly removes Clebsch-Gordan tensor products, sitting as a tensor-product-free cousin of NequIP.", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level: Geodite (arXiv 2601.15492, IBM, Jan 2026) is an E(3)-equivariant MPNN that removes/replaces CG tensor products with cheaper geometric ops; explicitly positioned against the tensor-product equivariant family and benchmarked vs NequIP-MP-L (~2.5x faster, ~equal accuracy). Genuine family lineage, not stated as a direct NequIP descendant." },
-  { from: "mace_mp0", to: "geodite", label: "MPtrj foundation", dashed: true, description: "Geodite-MP is trained on the same Materials Project trajectory dataset (MPtrj) that defined the MACE-MP-0 universal-MLIP recipe, sharing the foundation-model niche while using a tensor-product-free equivariant backbone.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: Geodite-MP (IBM, arXiv 2601.15492) trains on same MPtrj dataset as MACE-MP-0, benchmarks vs tensor-product foundation potentials, and borrows MACE-MP's smooth per-edge density factor — but uses a deliberately different tensor-product-free backbone. Shared-dataset/sibling, not direct descent." },
-
-  // E2Former (2025) — efficient equivariant transformer via Wigner 6j convolution
-  { from: "eqv2", to: "e2former", label: "+Wigner 6j", description: "E2Former is an efficient equivariant transformer in the Equiformer-V2 line that replaces the expensive SO(3) spherical-tensor-product convolution with a Wigner 6j convolution, shifting compute from edges to nodes and lowering tensor-product complexity from O(|E|) to O(|V|) while preserving E(3) equivariance.", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level: E2Former (arXiv:2501.19216, NeurIPS'25) builds on Equiformer-style equivariant attention with spherical harmonics; replaces expensive SO(3) tensor-product conv with Wigner 6j recoupling (O(|E|)->O(|V|)). EquiformerV2 is its direct SOTA predecessor/baseline (outscaled it at 6,400 atoms). Explicit \"builds on\" cites original Equiformer/family, not V2 verbatim -> primary lineage but not a single verbatim \"based on V2\" source. Description accurate." },
-  { from: "se3t", to: "e2former", label: "Equivariant transformer lineage", dashed: true, description: "E2Former and SE(3)-Transformer share the equivariant-attention-on-spherical-tensor-features design; E2Former modernises that lineage with Wigner 6j convolutions for near-linear-scaling tensor products.", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level: E2Former (arXiv:2501.19216) is an equivariant attention transformer on spherical-tensor features using Wigner 6j convs for near-linear tensor products; genuine member of the SE(3)-Transformer-founded equivariant-transformer family, but its direct parent is Equiformer/EquiformerV2, so the link to SE(3)-Transformer is ancestral, not a stated \"based on\"." },
-
-  // UBio-MolFM (2026) — bio-systems foundation MLIP built on E2Former-V2
-  { from: "e2former", to: "ubio_molfm", label: "E2Former-V2 backbone", description: "UBio-MolFM is built on E2Former-V2, a direct successor to E2Former that extends the Wigner 6j-based equivariant transformer with Equivariant Axis-Aligned Sparsification (EAAS) and Long-Short Range modelling, and applies it as a foundation MLIP for biomolecular systems.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2602.17709", edgeNotes: "Abstract-level: UBio-MolFM abstract (2602.17709) explicitly names E2Former-V2 as its backbone; E2Former-V2 (2601.16622) is the explicit successor to E2Former (2501.19216), extending its Wigner-6j core with EAAS+LSR. Chain confirmed." },
-  { from: "ubio_molfm", to: "mace_off", label: "Bio/organic foundation", dashed: true, description: "UBio-MolFM and MACE-OFF both target organic / biomolecular chemistry at near-DFT accuracy; UBio-MolFM specialises in solvated bio-systems up to ~1,500 atoms via E2Former-V2 and the bio-specific UBio-Mol26 dataset, while MACE-OFF covers SPICE-style drug-like molecules.", edgeConfidence: "speculative", edgeNotes: "Abstract-level: UBio-MolFM (E2Former-V2, UBio-Mol26) cites MACE-OFF/MACE only as MD baselines it outperforms (-48% E-MAE dimers; better water RDF). No shared arch/dataset/team; benchmark-only, not lineage." },
-
-  // 2026 — LOREM (long-range equivariant message passing via equivariant charges)
-  { from: "nequip", to: "lorem", label: "Equivariant charges", description: "LOREM extends the NequIP-style E(3)-equivariant message-passing framework with equivariant — rather than scalar — charges as the long-range message-passing primitive, enabling orientation-dependent long-range physics (electrostatics, dispersion, electron delocalisation) without per-dataset tuning of cutoffs or message-passing depth.", edgeConfidence: "speculative" },
-  { from: "equiewald", to: "lorem", label: "Long-range equivariant MLIP", dashed: true, description: "Independent, contemporaneous long-range equivariant MLIPs from different groups (not a lineage): EquiEwald (Zhang et al., Shanghai AI Lab/CUHK, Mar 2026) performs SO(3)-equivariant message passing in reciprocal space via learned k-space filters, while LOREM (COSMO/EPFL, Jul 2025, built on e3x/jax-pme) uses real-space equivariant charges. LOREM predates EquiEwald so there is no descent, and no shared NequIP backbone is supported.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: LOREM (arXiv 2507.19382, COSMO/EPFL, e3x/jax-pme, Jul 2025) predates EquiEwald (arXiv 2603.18389, Shanghai AI Lab/CUHK, Mar 2026); different authors and architectures (real-space equivariant charges vs reciprocal-space k-space filters). Sibling-only, no lineage; drawn direction is chronologically impossible." },
-  { from: "petmad", to: "lorem", label: "lab-cosmo", dashed: true, description: "Same EPFL lab-cosmo group as the PET / PET-MAD line; LOREM is the lab-cosmo entry into long-range-aware equivariant message-passing MLIPs, complementary to the unconstrained PET transformer backbone.", edgeConfidence: "verified", edgeSource: "https://github.com/lab-cosmo/lorem-jax", edgeNotes: "Abstract/snippet-level: LOREM (arXiv 2507.19382, TMLR 2026) authored by Ceriotti's EPFL lab-cosmo group; code at github.com/lab-cosmo/lorem-jax, same org as lab-cosmo/pet-mad. Genuine same-lab sibling, not architectural descent (PET=unconstrained transformer vs LOREM=equivariant GNN)." },
-
-  // 2026 — NEMP (node-equivariant message passing, efficient reformulation)
-  { from: "nequip", to: "nemp", label: "Edge → node MP", description: "NEMP reformulates the edge-equivariant message passing used by NequIP/MACE/Allegro into node-equivariant message passing: a single tensor product per central node against a virtual summed neighbour node, rather than one per neighbour edge, while preserving the same E(3)-equivariant guarantees as NequIP.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2508.16086", edgeNotes: "Abstract-level: NEMP paper explicitly names NequIP as an edge-equivariant MP (EEMP) baseline it reformulates into node-equivariant MP via a virtual summed neighbour node; architectural reformulation, not benchmark-only." },
-  { from: "allegro", to: "nemp", label: "Efficient equivariant MLIP", dashed: true, description: "Sibling equivariant-MLIP efficiency optimisations: Allegro removes message passing entirely for strict locality and parallelism; NEMP keeps message passing but moves the equivariant tensor product from edges to nodes, reducing memory and compute by 1–2 orders of magnitude over edge-equivariant baselines.", edgeConfidence: "speculative", edgeNotes: "Abstract-level: NEMP (Zhang & Guo, arXiv 2508.16086, Chem Sci 2026) lists Allegro as just one benchmark among NequIP/MACE/ACE; it keeps message passing (opposite of Allegro's no-MP design). Genuine sibling in efficient-equivariant-MLIP family, not descent from Allegro." },
-  { from: "mace", to: "nemp", label: "Cost reduction", dashed: true, description: "NEMP targets the same equivariant-MLIP cost bottleneck that MACE-style edge tensor products produce, replacing per-edge tensor products with per-node tensor products against a summed virtual neighbour node while matching MACE-family accuracy across MD17/MD22 and universal-potential benchmarks.", edgeConfidence: "verified", edgeSource: "https://pmc.ncbi.nlm.nih.gov/articles/PMC12766320/", edgeNotes: "Abstract/PMC-level: NEMP (Zhang & Guo, Chem Sci 2026, arXiv 2508.16086) explicitly uses MACE as its top accuracy baseline (\"errors practically comparable\"), matching MACE-family accuracy while cutting compute/memory 1-2 orders of magnitude via per-node ops on a virtual summed neighbour node. Genuine same-family cost-reduction/positioning link, not architectural descent; MACE-as-edge-TP framing is slightly loose (MACE already does node-level TP) but matches the paper's own EEMP grouping." },
-
-  // 2023/2026 — PolyMLP (polynomial rotation-invariant descriptor MLIP, OpenKIM driver in 2026)
-  { from: "mtp", to: "polymlp", label: "Polynomial invariants", description: "PolyMLP (Seko, Togo, Tanaka) is a systematic linear/polynomial regression over group-theoretically derived spherical-harmonic O(3) rotational invariants (a bispectrum/SNAP/ACE-style descriptor, not moment tensors). It is a sibling of MTP within the broad body-ordered invariant-polynomial-basis family—both are special cases of the atomic cluster expansion (ACE)—rather than a descendant that extends MTP's moment-tensor descriptors.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: PACE/ACE literature (npj Comput Mater s41524-021-00559-9) groups MTP and \"Seko et al.\" potential together as body-ordered invariant polynomial bases, both representable by ACE. Sibling family relation, not descent; polymlp uses spherical-harmonic invariants (arXiv:1901.02118), not moment tensors." },
-  { from: "snap", to: "polymlp", label: "Linear invariants", dashed: true, description: "PolyMLP and SNAP are sibling linear/polynomial descriptor MLIPs built for LAMMPS-scale throughput: SNAP fits a linear regression on 4D-hyperspherical-harmonic bispectrum components, while PolyMLP (Seko, Kyoto) fits linear/polynomial regression on high-order O(3) rotational polynomial invariants that generalize such bispectrum-type invariants.", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level: Seko 2019 (arXiv 1901.02118, PRB 99 214108) explicitly notes SNAP fits energy linearly in bispectrum components and generalizes to high-order rotational invariants (PolyMLP's descriptors). Sibling + descriptor-generalization, not direct descent; independent groups (Thompson/Sandia vs Seko/Kyoto). Current desc wrongly said SNAP uses SOAP (SOAP is GAP's descriptor; SNAP uses bispectrum)." },
-  { from: "ace", to: "polymlp", label: "Polynomial basis", dashed: true, description: "ACE and PolyMLP are concurrent systematically improvable polynomial-basis MLIP families: both expand the local energy in O(3)-invariant polynomial features and rely on linear/polynomial regression rather than neural networks, with PolyMLP shipped as an OpenKIM portable model driver covering 837 elemental and alloy parameterizations.", edgeConfidence: "speculative", edgeNotes: "Abstract-level: Seko polynomial MLP (arXiv:1901.02118) & Drautz ACE both 2019, independent. ACE paper (1911.03550) says Seko MLP is exactly representable by ACE—subsumption/sibling, not descent." },
-
-  // 2026 — ACNN (attention-coupled descriptor MLIP wired into a self-optimizing CSP workflow)
-  { from: "bpnn", to: "acnn", label: "+Attention", description: "ACNN (Atomic Convolutional Network, Gomes et al. 2017) sits in the Behler-Parrinello high-dimensional NN tradition, retaining the per-atom energy decomposition (E = Σ Eᵢ, size-extensive, transferable to larger systems). Its innovation is replacing fixed atom-centered symmetry functions with a learned, end-to-end featurization via atom-type convolution and radial pooling — it uses no attention/multi-head modules.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/1703.10603", edgeNotes: "Abstract/snippet-level: arXiv:1703.10603 explicitly says its atomic convolution was \"inspired by the atomic fingerprint neural network...proposed by Behler and Parrinello\" and cites BP 2007/Behler 2011; mechanism is atom-type convolution + radial pooling, NOT attention — so lineage is verified but the \"+Attention\" label/description is wrong." },
-  { from: "dpa1", to: "acnn", label: "Attention-based descriptor MLIP", dashed: true, description: "Sibling attention-augmented descriptor MLIPs: DPA-1 introduces attention into the Deep Potential descriptor framework, while ACNN couples multi-head attention with a generic local descriptor + elemental embedding + MLP fitting head, tuned for crystal-structure-prediction workflows in the CALYPSO ecosystem.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: ACNN (arXiv 2505.08159; npj 2026, CALYPSO group—Lv/Liu/Ma) = descriptor + elemental embedding + attention + MLP fitting; DPA-1 (DeepModeling) is separate-group sibling in same attention-descriptor family. No explicit descent/citation-as-basis found; sibling-only, keep dashed." },
-
-  // 2025 — EMFF-2025 (DeePMD-based CHNO energetic-materials potential)
-  { from: "deepmd", to: "emff_2025", label: "DeePMD + transfer", description: "EMFF-2025 is built directly on the DeePMD-kit Deep Potential framework, fine-tuned via transfer learning from a pretrained NNP backbone on a curated DFT energy/force dataset for CHNO high-energy materials; ships as a LAMMPS-compatible Deep Potential model file.", edgeConfidence: "verified", edgeSource: "https://www.nature.com/articles/s41524-025-01809-w", edgeNotes: "Abstract/snippet-level: search snippets state EMFF-2025 is \"a neural network potential trained using the DeePMD framework\" and \"combines a deep learning framework with transfer learning...building upon a previous pre-trained model (DP-CHNO-2024)\" (Deep Potential). Sources: Nature npj Comput Mater s41524-025-01809-w, arXiv 2503.01932. Direct DeePMD + transfer lineage confirmed." },
-
-  // 2026 — NEP-CG (coarse-grained extension of the NEP framework)
-  { from: "nep_orig", to: "nep_cg", label: "+Coarse-grained", description: "NEP-CG extends the NEP framework from atomistic to coarse-grained interatomic potentials by training on potential-of-mean-force-derived forces from constrained atomistic NEP simulations, retaining the NEP descriptor + neuroevolution training recipe inside GPUMD.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2603.01234", edgeNotes: "Abstract/snippet-level: arXiv 2603.01234 title \"NEP-CG and NEP-AACG...neuroevolution potentials\"; abstract says \"implemented within the NEP framework\" in GPUMD, trains on PMF forces from constrained CG-bead atomistic sims. Related CGNEP \"based on NEP4.\" Direct descent confirmed." },
-
-  // 2025 — ReaxNet (polarizable long-range electrostatics on an equivariant GNN)
-  { from: "mpnice", to: "reaxnet", label: "Equivariant polarizable Qeq", description: "ReaxNet (Gao et al., arXiv:2410.13820, Oct 2024; Nat. Commun. 2025) is an independent, earlier equivariant GNN with a polarizable charge-equilibration scheme that directly optimizes electrostatic energy; it does not build on MPNICE (Leswing et al., Schrödinger, arXiv:2505.06462, May 2025), which is a later, invariant message-passing model with iterative Qeq predicting partial charges by a different group.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: ReaxNet preprint (2410.13820, Oct 2024) predates MPNICE (2505.06462, May 2025); different groups (Gao et al. vs Schrödinger/Leswing) and different architectures (equivariant vs invariant). Drawn direction is chronologically backwards; no descent." },
-  { from: "equiewald", to: "reaxnet", label: "Long-range equivariant MLIP", dashed: true, description: "Sibling equivariant long-range MLIPs: EquiEwald embeds an Ewald-inspired reciprocal-space formulation inside SO(3)-equivariant message passing, while ReaxNet attaches a polarizable charge-equilibration long-range term to an E(3)-equivariant GNN. Both target physically consistent long-range electrostatics across periodic materials beyond the message-passing cutoff.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: EquiEwald (arXiv 2603.18389, Mar 2026, Zhang et al., SO(3) reciprocal-space Ewald) vs ReaxNet (arXiv 2410.13820 / Nat Commun 2025, Gao et al., polarizable QEq E(3)-GNN). Disjoint authors/institutions, different long-range mechanisms; ReaxNet predates EquiEwald by ~1.5yr, so no descent. Only a thematic sibling link." },
-  { from: "mace_polar1", to: "reaxnet", label: "Polarisable foundation pair", dashed: true, description: "MACE-POLAR-1 and ReaxNet are independent, parallel polarisable foundation potentials on equivariant backbones, not a lineage: ReaxNet (arXiv 2410.13820, Oct 2024; Nat. Commun. 2025; custom JAX equivariant GNN; materials up to Pu; polarizable charge-equilibration for electrolytes/ferroelectrics/electrode interfaces) predates MACE-POLAR-1 (2026; MACE backbone; non-self-consistent polarisable field; OMol25 molecular chemistry) by over a year and comes from a different group.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: distinct teams, backbones (MACE vs custom JAX equivariant GNN) and datasets (OMol25 vs materials-to-Pu); ReaxNet (arXiv 2410.13820, 2024) predates MACE-POLAR-1 (arXiv 2602.19411, 2026), so no descent — thematic pair only, not a family/lineage." },
-
-  // 2026 — MD-ET (off-the-shelf non-equivariant Edge Transformer for molecular dynamics)
-  { from: "orb", to: "md_et", label: "Drop equivariance", description: "MD-ET (Eissler, Korjakow, Ganscha, Unke, Müller, Gugler; TU Berlin/BIFOLD + Google DeepMind) is an off-the-shelf Edge Transformer with no built-in roto-equivariance (approximated via SO(3) frame-averaging) and no energy conservation. It independently shares the Orb family's non-equivariant, non-conservative philosophy and benchmarks against ORB, but is a distinct transformer architecture (vs. Orb's message-passing GNN) whose arXiv release (Mar 2025) predates Orb-v3 (Apr 2025), so it does not descend from Orb-v3.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: MD-ET (arXiv 2503.01431, Mar 2025) is an off-the-shelf Edge Transformer, architecturally distinct from Orb's GNN; cites Orb as motivation and benchmarks ORB, but predates Orb-v3 (2504.06231, Apr 2025). Shared \"drop equivariance\" philosophy + benchmark, not descent." },
-  { from: "transip", to: "md_et", label: "Non-equivariant transformer", dashed: true, description: "Sibling non-equivariant Transformer interatomic potentials: TransIP keeps a generic Transformer backbone but recovers SO(3)-equivariance through a latent embedding-space training objective, whereas MD-ET forgoes equivariance (and energy conservation) entirely and instead relies on supervised pre-training over ~30M QCML structures plus light fine-tuning.", edgeConfidence: "speculative", edgeNotes: "Abstract-level: MD-ET (2503.01431, Mar'25, Edge-Transformer+QCML+data-aug) predates TransIP (2510.00027, Oct'25, latent-equivariance+OMol25). Real sibling non-equiv-transformer paradigm but diff authors/arch/data; not descent." },
-  { from: "mace4ir", to: "md_et", label: "QCML pre-training", dashed: true, description: "MD-ET and MACE4IR both build on the QCML quantum-chemistry dataset: MACE4IR trains an equivariant dipole head on QCML for infrared spectra, while MD-ET uses ~30M QCML molecular structures as the supervised pre-training corpus for its off-the-shelf edge-transformer potential. The link captures shared training data rather than architectural descent.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: only commonality is the third-party QCML dataset. Architectures differ entirely (MACE equivariant MPNN vs non-equivariant edge transformer); no cross-citation; MD-ET (Mar 2025) predates MACE4IR (Aug 2025), so no descent. Shared-data link, keep dashed." },
-
-  // 2026 — PET-UAFD (uncertainty-aware PET universal-potential ensemble)
-  { from: "petmad", to: "pet_uafd", label: "+Experiment calibration", description: "PET-UAFD (Kellner, Hansen, Bligaard, Jacobsen, Ceriotti — \"Errors that matter\", arXiv:2604.24607) extends the PET-MAD line into an uncertainty-aware ensemble of PET models, each a surrogate for a distinct DFT reference (PBE/MATPES, PBEsol/MAD, PBE+U/OMAT24), then calibrated against experimental cohesive/atomization energies, lattice constants and bulk moduli, with the ensemble spread used as a reliability estimate. PET-MAD is a single deterministic PET model trained on the MAD dataset (one of the references PET-UAFD reuses).", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2604.24607", edgeNotes: "Abstract-level: same group (Ceriotti/EPFL), same PET (Point Edge Transformer) backbone; PET-UAFD ensemble reuses PBEsol/MAD (the PET-MAD training data) as one of three DFT references. Same-authors successor. Description's \"PET-EXP shallow-ensemble reweighting protocol\" detail is unverified; ensemble is across DFT references, hence descFix." },
-  { from: "petmad15", to: "pet_uafd", label: "lab-cosmo UQ", dashed: true, description: "Sibling lab-cosmo PET universal potentials released in 2026: PET-MAD-1.5 pushes elemental coverage to 102 elements at the r²SCAN level, while PET-UAFD keeps the PET backbone but focuses on multi-reference training plus experiment-calibrated uncertainty quantification so that predictions and their error bars are trustworthy against experimental measurements.", edgeConfidence: "probable", edgeNotes: "Abstract-level: PET-UAFD (arXiv 2604.24607; Kellner, Ceriotti et al., EPFL lab-cosmo + DTU) uses PET backbone and the MAD dataset among multi-ref training; shares authors/lab/architecture with PET-MAD. Genuine sibling family tie, but not stated as descent from 1.5 specifically." },
-
-  // 2026 — eSEN-MoE (InstaDeep mlip v2 Mixture-of-Experts extension of eSEN)
-  { from: "esen", to: "esen_moe", label: "+MoE", description: "eSEN-MoE wraps Meta FAIR's eSEN smooth-PES backbone with InstaDeep's Mixture-of-Experts formalism in the mlip v2 framework; eSEN supplies the equivariant smooth-energy network that the MoE routing sits on top of.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2605.22698", edgeNotes: "Abstract/snippet-level: InstaDeep's mlip v2 paper and instadeepai/mlip README both state v2 integrates the eSEN architecture with an optional Mixture-of-Experts formulation (routed expert kernels contractible to a dense kernel). eSEN = Meta FAIR smooth-PES backbone. Direct +MoE extension, not a false friend." },
-
-  // 2026 — T-PaiNN (transfer-learning PaiNN: classical pretraining + DFT autotuning)
-  { from: "painn", to: "t_painn", label: "Classical→DFT TL", description: "T-PaiNN keeps PaiNN's scalar/vector equivariant message-passing backbone unchanged and adds a classical-force-field pretraining + DFT autotuning recipe on top to recover quantum accuracy with far less DFT data.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2603.24752", edgeNotes: "Abstract-level: arXiv:2603.24752 \"Autotuning T-PaiNN\" explicitly builds on PaiNN architecture, pretraining on classical FF data then DFT autotuning (classical-to-quantum TL); direct descent." },
-
-  // 2026 — CSP-MACE-Å (MACE-POLAR + XDM + Δ-learning composite for molecular CSP)
-  { from: "mace_polar1", to: "csp_mace_angstrom", label: "Intramolecular MACE-POLAR", description: "CSP-MACE-Å uses MACE-POLAR as the intramolecular energy term of its composite potential — the OMol25-trained MACE-POLAR network directly supplies in-molecule energies and forces, with separate intermolecular Δ-learning and XDM dispersion terms added on top for crystal-packing accuracy.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2605.28905", edgeNotes: "Abstract/snippet-level: CSP-MACE-Å paper (arXiv 2605.28905) states its intramolecular term adopts MACE-POLAR architecture trained on OMol25, plus intermolecular Δ-learning (B86bPBE-XDM) and XDM dispersion. Direct lineage." },
-  { from: "mace_off", to: "csp_mace_angstrom", label: "Molecular-crystal MACE", dashed: true, description: "Both CSP-MACE-Å and MACE-OFF are MACE-family molecular potentials for organic chemistry, but CSP-MACE-Å is purpose-built for crystal structure prediction with explicit XDM long-range dispersion and a Δ-learned intermolecular correction trained on B86bPBE-XDM, whereas MACE-OFF is a transferable SPICE-trained organic foundation potential.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: CSP-MACE-Å's actual backbone is MACE-POLAR (medium, OMol25) + XDM + Δ-learned B86bPBE-XDM, NOT MACE-OFF. MACE-OFF (SPICE-trained) is only a sibling in the MACE organic family, not the basis — keep dashed." },
-
-  // 2026 — DPA4 (SE(3)-equivariant Deep Potential with EMFA SO(2) convolution)
-  { from: "dpa3", to: "dpa4", label: "+SE(3) equivariance", description: "DPA4 is the next-generation Deep Potential successor to DPA-3 from the same DeepModeling team, replacing DPA-3's invariant Line Graph Series message passing with an SE(3)-equivariant EMFA (Edge-conditioned, Multi-Focus, Attention) SO(2)-equivariant convolution plus Lebedev-grid projection that preserves SO(3)-equivariance in the nonlinearity to machine precision.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2606.02419", edgeNotes: "Abstract-level: DPA4 paper (arXiv 2606.02419) explicitly calls DPA3 \"its predecessor\" (~10x training efficiency vs DPA3; DPA4-Air vs DPA3-L24). Same DeepModeling/OpenLAM team. DPA-3 uses invariant Line Graph Series (LiGS); DPA4 adds SE(3)-equiv EMFA SO(2) conv + Lebedev projection. Label and description accurate." },
-  { from: "escn", to: "dpa4", label: "SO(2) convolution", dashed: true, description: "DPA4's EMFA SO(2)-equivariant convolution sits in the eSCN lineage that reduces SO(3) tensor-product convolutions to SO(2) by aligning to a common rotation axis, adding low-rank edge–node products, multi-focus message nonlinearity, and envelope-gated attention to push down the cost of high-degree equivariant message passing.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2606.02419", edgeNotes: "Abstract-level: DPA4's headline \"EMFA SO(2) Convolution\" reduces SO(3) tensor products to SO(2) via axis alignment — the exact eSCN (Passaro & Zitnick 2023) mechanism; adds low-rank edge-node product, multi-focus nonlinearity, envelope-gated attention. Matches on-graph desc." },
-  { from: "esen", to: "dpa4", label: "Pareto frontier", dashed: true, description: "DPA4 benchmarks directly against the eSEN-30M-MP baseline on Matbench Discovery: the 2.76 M-parameter DPA4-Air exceeds eSEN-30M-MP accuracy with 10.9× fewer parameters and 42.9× less training compute, redefining the accuracy–cost Pareto frontier for SE(3)-equivariant foundation MLIPs.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: DPA4 (DeepModeling OpenLAM, DPA-family, EMFA SO(2) convolution) only uses eSEN-30M-MP as a Matbench Discovery baseline it outperforms. Benchmark comparison, not architectural descent; DPA4 descends from DPA1-3, not eSEN." },
-  { from: "dpa4", to: "dpa4c", label: "Compact / compressible", description: "DPA4C is the compact and compressible degree-wise member of the DPA4 family from the same DeepModeling team, with its own strictly local one-hop architecture rather than a compressed DPA4 checkpoint; compression is an additional deployment path via fused-CUDA operators for empirical-potential-speed, billion-atom-scale MD, and it adds native-spin and charge/multiplicity conditioning.", edgeConfidence: "verified", edgeSource: "https://github.com/deepmodeling/deepmd-kit/releases/tag/v3.2.0", edgeNotes: "DeePMD-kit v3.2.0 (2026-08-19) adds DPA4C alongside DPA4; arXiv 2608.19041 presents it as the compact, high-throughput member of the DPA4 line. Same DeepModeling group/authors (Han Wang, Linfeng Zhang, Duo Zhang et al.). Direct sibling within the DPA4 family. Label reworded from \"Compressed\" per curator review on PR #85: DPA4C is a compact/compressible family member with a distinct one-hop local architecture, not merely DPA4 after weight/model compression." },
-
-  // 2026 — TECE (Tensor Edge Cluster Expansion with Radial Rotary Attention)
-  { from: "tace", to: "tece", label: "Edge cluster expansion", edgeConfidence: "verified", edgeSource: "https://github.com/xvzemin/tace", description: "TECE is the direct successor to TACE from the same author (Zemin Xu): it moves the tensor cluster expansion from atoms onto edges via an Edge Complex Product Basis (Generalized Asymmetric Contraction) and adds Radial Rotary Complex Attention. The github.com/xvzemin/tace framework references both TACE/TECE and cites arXiv 2607.10664, with foundation checkpoints at xvzemin/tace-foundations." },
-  { from: "eqv3", to: "tece", label: "SO(2)/rotary attention", dashed: true, description: "TECE's systematic SO(2)-vs-SO(3) analysis and its Radial Rotary Complex Attention build on the SO(2)-equivariant, attention-based transformer lineage that EquiformerV3 (SwiGLU-S2) advances, which TECE benchmarks against on Matbench Discovery." },
-
-  // EquiFiLM (2026): external-field / charge conditioning via FiLM on an equivariant backbone
-  { from: "mace", to: "equifilm", label: "FiLM conditioning", description: "EquiFiLM is demonstrated by wrapping a MACE-family foundation backbone (MACE-MatPES) with per-layer FiLM blocks that add external-field/charge conditioning while modulating only scalar channels; MACE supplies the underlying E(3)-equivariant message-passing potential.", edgeConfidence: "probable", edgeSource: "https://arxiv.org/abs/2607.05559", edgeNotes: "Abstract-level (2026-07-19): EquiFiLM demonstrates on MACE-MatPES as the backbone; full text not fetched (arXiv blocked by egress policy)." },
-  { from: "spookynet", to: "equifilm", label: "Charge conditioning", dashed: true, description: "Both condition an equivariant / message-passing potential on total charge; EquiFiLM generalises external conditioning through a per-layer FiLM block rather than SpookyNet's built-in charge/spin embeddings.", edgeConfidence: "speculative" },
-
-  // STEP (2026): spin-tensor equivariant potential for magnetic potential energy surfaces
-  { from: "mace_mag", to: "step", label: "Magnetic MLIP peers", dashed: true, description: "Sibling 2026 equivariant magnetic potentials that embed atomic magnetic moments as explicit degrees of freedom: MACE-Magnetic extends the MACE many-body message-passing framework with spin-aware layers, while STEP couples each central spin to its local spin-lattice environment through a Center-Environment Tensor Product with SO(3) equivariance and time-reversal symmetrization.", edgeConfidence: "speculative", edgeNotes: "Abstract-level (2026-07-23): both are 2026 equivariant magnetic MLIPs embedding vector magnetic moments as DOFs; no source states descent, so kept speculative/dashed. arXiv 2607.17129 vs 2604.08143." },
-  { from: "tfn", to: "step", label: "Equivariant tensor products", dashed: true, description: "STEP's Center-Environment Tensor Product and higher-order tensor channels sit in the E(3)/SO(3)-equivariant spherical-tensor lineage pioneered by Tensor Field Networks, here extended to spin degrees of freedom with feature-level time-reversal symmetrization for magnetic potential energy surfaces.", edgeConfidence: "speculative", edgeNotes: "Abstract-level (2026-07-23): family link via equivariant tensor-product machinery; STEP (arXiv 2607.17129) is spin-augmented. No explicit descent claim, kept speculative." },
-  // uMOF (2026): MOF-specialized MLIPs fine-tuned from MACE foundation models
-  { from: "mace_mh1", to: "umof_mh", label: "MOF fine-tune", description: "uMOF-MH is fine-tuned from the multi-head MACE-MH-1 foundation model on the uMOF r2SCAN-D4 dataset to specialize it for metal-organic framework molecular modeling.", edgeConfidence: "probable", edgeSource: "https://arxiv.org/abs/2608.28100", edgeNotes: "Abstract-level (uMOF, arXiv 2608.28100, submitted 2026-08-28): the paper fine-tunes two architecturally distinct MACE foundation models on the uMOF dataset; uMOF-MH corresponds to the multi-head MACE-MH-1 base. Direct fine-tune lineage stated at abstract level." },
-  { from: "mace_polar1", to: "umof_polar", label: "MOF fine-tune", description: "uMOF-POLAR is fine-tuned from the polarisable-electrostatic MACE-POLAR-1 foundation model on the uMOF r2SCAN-D4 dataset, adding long-range electrostatics to metal-organic framework molecular modeling.", edgeConfidence: "probable", edgeSource: "https://arxiv.org/abs/2608.28100", edgeNotes: "Abstract-level (uMOF, arXiv 2608.28100, submitted 2026-08-28): uMOF-POLAR corresponds to the polarisable MACE-POLAR-1 base among the two MACE foundation models fine-tuned on the uMOF dataset. Direct fine-tune lineage stated at abstract level." },
-  { from: "umof_mh", to: "umof_polar", label: "uMOF sibling models", dashed: true, description: "uMOF-MH and uMOF-POLAR are the two MOF-specialized MLIPs released together in the uMOF paper, fine-tuned from architecturally distinct MACE foundation models (multi-head vs polarisable-electrostatic) on the same uMOF dataset.", edgeConfidence: "probable", edgeSource: "https://arxiv.org/abs/2608.28100", edgeNotes: "Same paper (arXiv 2608.28100) releases both as a pair; sibling relationship, not descent — kept dashed." },
-  // NequIP-OAM / Allegro-OAM (2026): OMat24-pretrained equivariant foundation potentials
-  { from: "nequip", to: "nequip_oam", label: "OAM foundation", description: "NequIP-OAM is a foundation-scale trained instantiation of the NequIP E(3)-equivariant message-passing architecture, pretrained on OMat24 and fine-tuned on MPtrj + sAlex by the same Kozinsky/mir-group; the architecture is unchanged, the contribution is a fast, accurate universal foundation potential.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2607.28461", edgeNotes: "Abstract/snippet-level: arXiv 2607.28461 (Kavanagh et al., mir-group) presents foundation potentials 'in the NequIP and Allegro equivariant MLIP architectures'; NequIP-OAM-L/XL model cards on nequip.net and Matbench Discovery. Same group, same architecture — direct trained-variant descent. Full paper not read (arXiv/nequip.net egress-blocked)." },
-  { from: "allegro", to: "allegro_oam", label: "OAM foundation", description: "Allegro-OAM is a foundation-scale trained instantiation of the strictly-local Allegro E(3)-equivariant architecture, pretrained on OMat24 and fine-tuned on MPtrj + sAlex by the same mir-group; the architecture is unchanged, the contribution is a scalable universal foundation potential for large-scale parallel MD.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2607.28461", edgeNotes: "Abstract/snippet-level: arXiv 2607.28461 (Kavanagh et al., mir-group) presents foundation potentials in the NequIP and Allegro architectures; Allegro-OAM-L model card on nequip.net / Matbench Discovery. Same group, same architecture — direct trained-variant descent. Full paper not read (arXiv/nequip.net egress-blocked)." },
-  { from: "nequip_oam", to: "allegro_oam", label: "Same release", dashed: true, description: "NequIP-OAM and Allegro-OAM are the message-passing and strictly-local members of the same OAM foundation-potential family released together in arXiv 2607.28461, sharing training data (OMat24 → MPtrj + sAlex) and the fast-and-accurate foundation-model goal.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2607.28461", edgeNotes: "Same paper/release (mir-group foundation potentials, nequip.net / Zenodo 16980200); sibling foundation models differing only in NequIP message-passing vs Allegro strict-locality backbone. Snippet-level corroboration; full paper not read (egress-blocked)." },
-  // GPTFF-mol (2026): organic-molecule graph-transformer force field
-  { from: "ani", to: "gptff_mol", label: "Organic FF baseline", description: "GPTFF-mol targets the same organic-molecule regime as ANI-2x (H/C/N/O/S/Cl small molecules), using it as the reference baseline; its abstract reports lower force error than ANI-2x on the OpenGEM26 benchmark.", edgeConfidence: "probable", edgeSource: "https://arxiv.org/abs/2607.21369", edgeNotes: "Abstract-level (2026-07-28): GPTFF-mol (arXiv:2607.21369) explicitly benchmarks against and reports superior forces to ANI-2x on organic molecules; shared H/C/N/O/S/Cl chemistry. Comparison, not descent — kept probable. Direct arXiv fetch blocked by egress policy." },
-  { from: "gptff_mol", to: "mace_off", label: "Organic molecular FF peers", dashed: true, description: "Concurrent transferable organic-molecule potentials: GPTFF-mol is a graph-transformer direct-force model trained on the OpenGEM26 optimization-trajectory dataset, while MACE-OFF is an E(3)-equivariant organic force field; parallel efforts rather than a descent.", edgeConfidence: "speculative", edgeNotes: "Abstract-level (2026-07-28): both are organic-molecule MLIPs over H/C/N/O(/S/Cl)-type chemistry from different groups; no descent claimed, kept speculative/dashed." },
-  // TRACE (2026): transformer atomic cluster expansion
-  { from: "ace", to: "trace", label: "ACE + attention", description: "TRACE builds an O(3)-equivariant per-center state from Atomic Cluster Expansion density correlations, then adds local multihead cross-attention over fixed tensorial neighbour features; the ACE many-body density expansion is its representational core.", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level: arXiv 2607.25652 (Ahlawat) describes TRACE as combining ACE density correlations with local multihead cross-attention. ACE supplies the many-body density-correlation basis; TRACE adds attention. Genuine conceptual descent, verified only at abstract level." },
-  { from: "mace", to: "trace", label: "ACE family", dashed: true, description: "MACE and TRACE are sibling ACE-based potentials: MACE constructs higher-body-order messages from the ACE basis via equivariant message passing, while TRACE keeps ACE density correlations local and replaces inter-atomic message passing with cross-attention over fixed neighbour features.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: both build many-body interactions on the ACE density-correlation basis; TRACE explicitly avoids passing learned state between atoms (attention over fixed features), contrasting MACE's message passing. Sibling-only under ACE, no evidence TRACE descends from MACE." },
-  // TIP (2026): thermodynamic free-energy layer over a universal potential
-  { from: "uma", to: "tip", label: "Free energy", description: "TIP wraps a static-energy universal potential in a thermodynamically consistent Gibbs free-energy model; the demonstrated implementation TIP[UMA] uses UMA as the underlying potential, trained on free energies from quasi-harmonic to MD fidelity.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2608.14502", edgeNotes: "Snippet-level (2026-08-19): the TIP paper (arXiv 2608.14502) abstract states the implementation TIP[UMA] uses the universal potential UMA; corroborated across multiple independent web-search passes. Direct arXiv fetch blocked by network egress policy." },
-  // ILMlip (2026): fast, universal message-passing potentials
-  { from: "nep89", to: "ilmlip", label: "Fast universal", dashed: true, description: "ILMlip and NEP89 are concurrent lightweight universal potentials built for extreme MD throughput; ILMlip reports running up to ~5x faster than NEP89 on a single GPU.", edgeConfidence: "speculative", edgeNotes: "Abstract-level (2026-12-04): peer in the fast-universal-MLIP space; the ILMlip abstract (arXiv 2611.33538) cites NEP89 as a speed baseline. No stated architectural descent — kept speculative/dashed. Direct arXiv fetch blocked by egress policy." },
-  { from: "mace", to: "ilmlip", label: "Speed target", dashed: true, description: "ILMlip positions itself as a faster alternative to message-passing potentials such as MACE, reporting single-GPU MD up to ~10^3x faster than MACE-medium at reduced accuracy.", edgeConfidence: "speculative", edgeNotes: "Abstract-level (2026-12-04): positioning/benchmark link (arXiv 2611.33538), not a stated derivation; kept speculative/dashed." },
-  // PENNe (2026): physics-enhanced equivariant biomolecular potential
-  { from: "nequip", to: "penne", label: "E(3)-equivariant MP", dashed: true, description: "PENNe's learned short-range energy uses an E(3)-equivariant message-passing network of the NequIP/e3nn family, onto which explicit long-range physics terms are added.", edgeConfidence: "speculative", edgeNotes: "Abstract-level (2026-12-04): arXiv 2612.04288 describes PENNe's short-range model as an E(3)-equivariant message-passing network; no explicit statement of direct descent from NequIP, so marked speculative/family-level. Direct arXiv fetch blocked by egress policy." },
-  { from: "physnet", to: "penne", label: "+Explicit electrostatics", dashed: true, description: "Like PhysNet, PENNe augments a neural short-range model with explicit long-range physics; PENNe adds Coulomb electrostatics, Drude-oscillator polarization and dispersion/MBD terms on top of its equivariant short-range network.", edgeConfidence: "speculative", edgeNotes: "Abstract-level (2026-12-04): conceptual peer — PhysNet is the archetypal MPNN with explicit electrostatics+dispersion; PENNe (arXiv 2612.04288) follows that physics-augmented design. No stated lineage, kept speculative/dashed." },
-  // 2026-12-04 catch-up: models consolidated from unmerged auto-update PRs #87-#108
-  { from: "sevennet", to: "sevennet_polar", label: "Multitask BEC head", description: "SevenNet-Polar is a multitask extension of the SevenNet equivariant GNN (its code is a fork of MDIL-SNU/SevenNet) that adds a per-atom rank-2 tensor readout head to jointly predict energy, forces, stress and Born effective charges.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2607.14827", edgeNotes: "Verified 2026-11-17 (abstract/repo level): arXiv:2607.14827 and github.com/AugustinLu/SevenNet-Polar describe SevenNet-Polar as a SevenNet fork adding a rank-2 tensor head for Born effective charges." },
-  { from: "mace_polar1", to: "sevennet_polar", label: "Polar-response peer", dashed: true, description: "Concurrent approaches to polar/dielectric response in foundation-scale MLIPs: MACE-POLAR-1 learns a non-self-consistent polarisable electrostatic field, while SevenNet-Polar directly regresses Born effective charges via a rank-2 tensor head.", edgeNotes: "Conceptual peer link (not a derivation); both target polar/dielectric response but with different mechanisms." },
-  { from: "escn", to: "ecenet", label: "SO(2) features", dashed: true, description: "ECENet carries per-edge, SO(2)-equivariant features and passes SO(3)-equivariant messages through the nodes, sitting in the eSCN lineage that reduces expensive SO(3) tensor-product convolutions to cheaper SO(2) operations by aligning each edge to a common rotation axis.", edgeConfidence: "speculative", edgeNotes: "Repo-level (2026-09-13): ECENet's README states it uses per-edge SO(2)-equivariant features, the same SO(3)->SO(2) reduction introduced by eSCN (Passaro & Zitnick 2023); the repo does not cite eSCN by name and the preprint is 'in preparation', so this is a conceptual (dashed/speculative) link, not confirmed architectural descent." },
-  { from: "nequip", to: "ecenet", label: "Equivariant messages", dashed: true, description: "ECENet passes SO(3)-equivariant messages between nodes to build SO(3)-invariant energies, following the equivariant message-passing paradigm established by NequIP.", edgeConfidence: "speculative", edgeNotes: "Repo-level (2026-09-13): conceptual link to the NequIP equivariant message-passing lineage inferred from ECENet's README description ('passes SO(3)-equivariant messages through the nodes'); not an explicitly cited dependency." },
-  { from: "allegro", to: "branchip", label: "Adaptive TP", description: "BranchIP adds a learned adaptive tensor-product-computation layer on top of Allegro's E(3)-equivariant backbone, routing features through tensor products via a distillation-trained dynamic router under exact energy conservation; the paper's reference implementation ('Branchlegro') is built in Allegro.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2610.02013", edgeNotes: "Abstract/snippet-level (arXiv 2610.02013, surfaced via web search; direct fetch egress-blocked): BranchIP is implemented in the equivariant MLIP Allegro, termed Branchlegro. Direct architectural extension of Allegro." },
-  { from: "tace", to: "flashcart", label: "Cartesian tensors", dashed: true, description: "FlashCart and TACE are sibling equivariant potentials built on Cartesian-tensor representations rather than spherical-harmonic Clebsch-Gordan machinery: TACE uses an irreducible-Cartesian-tensor ACE expansion, while FlashCart derives its Cartesian tensor products symbolically and runs them as fused Triton kernels.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level (2026-10-14): both sit in the Cartesian-tensor equivariant family (FlashCart builds on Zaverkin et al. 2024 irreducible Cartesian-tensor message passing, arXiv 2405.14253; TACE on irreducible-Cartesian-tensor ACE). Shared family inference, no cited descent between them — kept speculative/dashed. Direct arXiv fetch blocked by network egress policy." },
-  { from: "mace_off", to: "flashcart", label: "SPICE-MACE-OFF baseline", dashed: true, description: "FlashCart's reference model is trained and benchmarked on SPICE-MACE-OFF — the SPICE subset used to train MACE-OFF — reporting lower energy/force errors and ~10x faster inference than a large transformer baseline on that organic/biomolecular chemistry.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level (2026-10-14): data/benchmark link, not architectural descent — FlashCart (arXiv 2610.06409) uses the SPICE-MACE-OFF dataset associated with MACE-OFF. Kept speculative/dashed. Direct arXiv fetch blocked by network egress policy." },
-  { from: "mace", to: "nemora", label: "Long-range FMM correction", dashed: true, description: "NEMORA attaches a learned equivariant Fast Multipole Method to a short-range MLIP backbone — MACE by default — adding linear-time long-range interactions on top of the MACE E(3)-equivariant message-passing potential rather than replacing it.", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level (arXiv 2610.10776, submitted 2026-10-07): NEMORA is described as a long-range correction evaluated on top of a short-range backbone with MACE as the default; MACE is the carrier potential, not an architectural ancestor. Direct arXiv fetch blocked by egress policy." },
-  { from: "lorem", to: "nemora", label: "Long-range equivariant MLIP", dashed: true, description: "Sibling long-range equivariant approaches from different groups: LOREM propagates equivariant charges through long-range message passing, while NEMORA learns equivariant multipole-expansion and translation operators in a Fast Multipole Method hierarchy. Both target orientation-dependent long-range physics beyond the short-range cutoff; no shared architecture or lineage.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: LOREM (arXiv 2507.19382, COSMO/EPFL, equivariant charges) and NEMORA (arXiv 2610.10776, learned equivariant FMM) are independent long-range equivariant methods with distinct mechanisms. Thematic sibling link only; no citation-as-basis found." },
-  { from: "equiewald", to: "nemora", label: "Long-range equivariant MLIP", dashed: true, description: "Sibling learned-long-range equivariant MLIPs from different groups (not a lineage): EquiEwald embeds an Ewald-inspired reciprocal-space pathway inside SO(3)-equivariant message passing, while NEMORA learns E(3)-equivariant Fast Multipole Method expansion/translation operators in real space on an adaptive spatial hierarchy. Both replace fixed-cutoff locality with a learned long-range mechanism.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level: EquiEwald (arXiv 2603.18389, Mar 2026, reciprocal-space Ewald) vs NEMORA (arXiv 2610.10776, Oct 2026, learned equivariant FMM). Disjoint authors; shared 'learned long-range for equivariant MLIPs' theme only, no cited descent." },
-  { from: "orb", to: "tuga_ff", label: "Non-equivariant uMLIP", dashed: true, description: "Sibling non-equivariant universal materials potentials: Orb-v3 uses a non-equivariant graph-network backbone, while Tuga-FF uses a graph-transformer backbone (energy from interatomic distances and angles). Both predict conservative energy/forces/stress for broad inorganic materials rather than enforcing built-in equivariance.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level (2026-10-26): peer non-equivariant universal MLIPs for materials from different groups; no descent or citation-as-basis claimed, kept speculative/dashed. Direct arXiv fetch blocked by egress policy." },
-  { from: "uma", to: "tuga_ff", label: "Universal materials FM", dashed: true, description: "Peer universal materials foundation potentials trained on large DFT datasets: Meta FAIR's UMA spans OC20/OMat24/OMol25 with a Mixture-of-Linear-Experts backbone, while Tuga-FF trains a graph transformer on MP + MatPES and adds explicit high-pressure (WBM-MatPES) transferability. Parallel efforts, not a lineage.", edgeConfidence: "speculative", edgeNotes: "Abstract/snippet-level (2026-10-26): both are universal materials foundation potentials from different labs/architectures/datasets; conceptual/benchmark-peer link only, no shared architecture or descent. Direct arXiv fetch blocked by egress policy." },
-  { from: "uma", to: "anysolv", label: "Solvation correction", description: "AnySolv's preferred checkpoint is a 64-expert MoE eSCN backbone initialised from Meta's UMA (uma-s-1p2); it learns a solvent-conditioned ΔE/ΔF correction added on top of the gas-phase UMA potential rather than replacing it.", edgeConfidence: "verified", edgeSource: "https://github.com/Ant-on-knee/anysolv", edgeNotes: "README (read 2026-10-29): `model_moe` is an eSCNMDMoeBackbone initialised from UMA uma-s-1p2 and distributed as a UMA derivative under the FAIR Chemistry License; the repo asks users to also cite the UMA paper (arXiv 2506.23971). Direct trained-on-top-of lineage. arXiv 2610.17226." },
-  { from: "spookynet", to: "anysolv", label: "Solvent conditioning", dashed: true, description: "Both condition an equivariant potential on an external chemical environment, but along different axes: SpookyNet embeds total charge/spin as global state, whereas AnySolv embeds the solvent via continuous Minnesota descriptors to add an implicit-solvation energy/force correction.", edgeConfidence: "speculative", edgeNotes: "Conceptual peer link (external-condition embedding); no descent claimed, kept speculative/dashed. arXiv 2610.17226." },
-  { from: "dpa4c", to: "dpa4c_lr", label: "Long-range electrostatics", description: "DPA4C-LR adds a charge head on the shared DPA4C descriptor plus a reciprocal-space Ewald/PME term trained jointly with the short-range DPA4C model, extending it to long-range electrostatics and electrical response (Born effective charges, external-field MD).", edgeConfidence: "verified", edgeSource: "https://github.com/AM3GroupHub/deepmd-lr", edgeNotes: "README (read 2026-10-29): DeePMD-lr is 'a charge head on the shared DPA4C descriptor and a reciprocal-space Ewald/PME term from nvalchemi-toolkit-ops, trained jointly with the short-range model', registering as type 'dp_lr' on deepmd-kit==3.2.0. Direct extension of the DPA4C backbone. arXiv 2610.23643." },
-  { from: "equiewald", to: "dpa4c_lr", label: "Ewald message passing", dashed: true, description: "Sibling equivariant potentials that restore long-range physics through a reciprocal-space Ewald summation: EquiEwald adds Ewald reciprocal-space message passing to an e3nn-style backbone, while DPA4C-LR bolts a charge-model Ewald/PME term onto the DPA4C descriptor.", edgeConfidence: "speculative", edgeNotes: "Conceptual peer link via reciprocal-space Ewald long-range electrostatics; no descent claimed, kept speculative/dashed. arXiv 2610.23643." },
-  { from: "painn", to: "amaro_v2", label: "TensorNet2", description: "AMARO v2.0 is built on TensorNet2, a refined vector-scalar equivariant TensorNet descending from the PaiNN scalar/vector equivariant message-passing line.", edgeConfidence: "probable", edgeNotes: "Abstract-level: arXiv:2610.37606 states AMARO v2.0 uses the TensorNet2 architecture; TensorNet descends from the PaiNN vector-scalar tradition. Multi-hop, different authors." },
-  { from: "aceff", to: "amaro_v2", label: "CG sibling", dashed: true, description: "AMARO v2.0 and AceFF are Acellera/De Fabritiis-group TensorNet2 potentials with neural charge-equilibration; AceFF targets all-atom small molecules for FEP, while AMARO v2.0 is a coarse-grained all-heavy-atom model for protein–ligand complex dynamics.", edgeConfidence: "probable", edgeNotes: "Abstract/model-card-level: both from the De Fabritiis group, both TensorNet2 + neural charge-equilibration. Sibling design relationship, not a direct derivation." },
-  { from: "aimnet2", to: "amaro_v2", label: "Charge equilibration", dashed: true, description: "AMARO v2.0's neural charge-equilibration blocks for total-charge conditioning follow the charge-aware MLIP design pattern popularised by AIMNet2.", edgeConfidence: "speculative", edgeNotes: "Abstract-level inference: arXiv:2610.37606 describes neural charge-equilibration for total-charge conditioning, the same family of design as AIMNet2's NQE; no explicit citation verified." },
-  { from: "nequip_oam", to: "prophet", label: "OMat foundation peers", dashed: true, description: "Prophet and NequIP-OAM are concurrent E(3)-equivariant materials foundation potentials sharing the OMat24-pretrain then MPtrj + sAlex fine-tune recipe; Prophet uses its own Multi-Cutoff Spectral Decomposition (MCSD) backbone rather than the NequIP message-passing architecture, so this is a peer link, not descent.", edgeConfidence: "speculative", edgeNotes: "2026-11-02: both are universal materials foundation models trained on the OMat24 → MPtrj/sAlex recipe (Prophet per github.com/kairosmaterial/prophet; NequIP-OAM per arXiv 2607.28461). Different backbones (MCSD vs NequIP), different groups — concurrent peers only, kept speculative/dashed." },
-  { from: "uma", to: "prophet", label: "Materials foundation peers", dashed: true, description: "UMA and Prophet are both universal/foundation materials potentials with explicit electronic/magnetic conditioning paths (UMA charge+spin tokens; Prophet-Mag local magnetic moments); independently developed architectures (eSEN+MoLE vs MCSD), so a conceptual peer link rather than lineage.", edgeConfidence: "speculative", edgeNotes: "2026-11-02: Prophet (Kairos Materials, github.com/kairosmaterial/prophet) is a materials foundation model with a spin-conditioned variant, like UMA; no shared architecture or authorship, so dashed/speculative peer link." },
-  { from: "nequip", to: "facto", label: "atom-centered equivariant", dashed: true, description: "FACTO is an atom-centered equivariant interatomic potential: it keeps the evolving learned state and dense channel mixing on atoms and treats neighbor interactions as equivariant reductions, placing it in the same E(3)-equivariant tensor-product message-passing lineage pioneered by NequIP (rather than as a direct code descendant).", edgeConfidence: "speculative", edgeNotes: "Conceptual lineage inferred from the FACTO abstract (arXiv 2611.03276) describing an 'atom-centered equivariant architecture'; no explicit citation of NequIP read (full paper egress-blocked). Not a verified code-level derivation." },
-  { from: "nequip_oam", to: "facto", label: "OAM foundation cohort", dashed: true, description: "FACTO-OAM and NequIP-OAM belong to the same cohort of foundation potentials trained on the OAM mixture (OMat24 pretrain + MPtrj + sAlex fine-tune) and benchmarked head-to-head on Matbench Discovery; FACTO is positioned as advancing the accuracy-throughput Pareto frontier against this family.", edgeConfidence: "speculative", edgeNotes: "Peer/benchmark relationship inferred from the shared '-OAM' training mixture and Matbench Discovery scoring described in the FACTO abstract (arXiv 2611.03276); not a parent-child derivation and the exact FACTO-OAM recipe was not read from the full paper." },
-  { from: "painn", to: "iann", label: "PaiNN foundations", description: "IANN's nine released foundation-model checkpoints and its lightweight native FastPot model sit in PaiNN's scalar/vector E(3)-equivariant message-passing tradition; PaiNN is the architecture behind every one of IANN's pre-trained checkpoints.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2611.19793", edgeNotes: "Repo-level (2026-11-20): cloned github.com/changzhiai/IANN; README states the nine released foundation models are PaiNN checkpoints (pbe/rpbe/r2scan on single databases), and FastPot is IANN's own lightweight model. arXiv:2611.19793. Direct arXiv PDF fetch egress-blocked." },
-  { from: "mace", to: "iann", label: "Reimplemented", dashed: true, description: "IANN reimplements MACE's higher-order equivariant message passing as one of the interchangeable engine models under its unified data object and trainer; a framework reimplementation rather than architectural descent.", edgeConfidence: "probable", edgeSource: "https://arxiv.org/abs/2611.19793", edgeNotes: "Repo-level (2026-11-20): IANN README/CITATION list MACE among the architectures (PaiNN/NequIP/MACE/Allegro/EquiformerV2/V3/UMA) exposed behind a single config switch. Reimplementation, not descent — kept probable/dashed." },
-  { from: "uma", to: "iann", label: "Reimplemented", dashed: true, description: "IANN reimplements Meta FAIR's UMA universal-model architecture as one of its interchangeable engine models, so UMA-style models can be trained and run through the same framework; a framework reimplementation, not a trained-variant descent.", edgeConfidence: "probable", edgeSource: "https://arxiv.org/abs/2611.19793", edgeNotes: "Repo-level (2026-11-20): IANN README/CITATION list UMA (arXiv:2506.23971) among the supported engine models unified behind one trainer. Reimplementation, not descent — kept probable/dashed." },
-  { from: "nequip", to: "bam", label: "+Bayesian uncertainty", description: "BAM's RACE backbone is E(3)-equivariant many-body message passing in the NequIP / e3nn tradition, extended with a Bayesian training objective that models uncertainty in both energies and forces (deep ensembles, SWAG, IVON, Laplace).", edgeConfidence: "probable", edgeSource: "https://arxiv.org/abs/2510.03046", edgeNotes: "2026-11-02: arXiv 2510.03046 (Willow, Myung et al.) builds a Bayesian E(3)-equivariant potential on e3nn, the equivariant-message-passing machinery popularised for MLIPs by NequIP; genuine architectural tradition, uncertainty modeling is the novel contribution. Abstract/repo-level corroboration; full paper not read (arXiv egress-blocked)." },
-  { from: "mace", to: "bam", label: "Many-body message passing", dashed: true, description: "MACE and BAM both construct higher-body-order equivariant messages; BAM's RACE adds iterative restratification of the many-body message passing and a Bayesian uncertainty objective, making this a sibling many-body-equivariant link rather than direct descent.", edgeConfidence: "speculative", edgeNotes: "2026-11-02: both are many-body equivariant message-passing potentials; no source claims BAM descends from MACE. Kept speculative/dashed." },
-  { from: "alignn", to: "alignn2", label: "Unified rewrite", description: "ALIGNN 2.0 is a dependency-free native-PyTorch reimplementation of ALIGNN by the same NIST/JARVIS group, rebuilding the atomic + line-graph message passing from scratch and unifying property, spectral, tensorial, per-atom and force-field (ALIGNN-FF) prediction behind a single graph.", edgeConfidence: "verified", edgeSource: "https://github.com/atomgptlab/alignn", edgeNotes: "Direct GitHub fetch (github.com/atomgptlab/alignn) and arXiv:2609.19487 (submitted 2026-09-16) confirm ALIGNN 2.0 as the same-group successor to ALIGNN (arXiv:2106.01829): a pure-PyTorch, DGL-free rewrite of the line-graph architecture that unifies property + force-field prediction. Direct arXiv fetch egress-blocked; corroborated at abstract/README level." },
-  { from: "bpnn", to: "tersoff_nn", label: "vs Behler-Parrinello NN", dashed: true, description: "Tersoff-NN is a hybrid silicon potential that retains the analytic Tersoff radial terms while learning the bond-order factor with compact neural networks; it is benchmarked directly against Behler-Parrinello-type NN potentials, reporting comparable accuracy with 4-12x higher speed and improved dynamical stability from the physics-constrained form.", edgeConfidence: "probable", edgeSource: "https://arxiv.org/abs/2610.15591", edgeNotes: "Abstract-level (arXiv:2610.15591, 2026-10-14): Tersoff-NN explicitly compares against Behler-Parrinello-type NN potentials (4-12x faster on 32,768-atom systems) and contrasts with an atom-centered bond-order NN for dynamical stability. Relationship is a methodological baseline/contrast, not descent — kept probable/dashed. Confirmed verbatim from the arXiv RSS announcement feed mirrored on GitHub (ehijano/rss_fetch, iopwsy/arXiv_cond-mat); direct arXiv fetch egress-blocked." },
-  { from: "aimnet2", to: "omni_p3x", label: "Excited States", description: "OMNI-P3x is built directly on the AIMNet2 architecture and its pretrained weights, adding input-level electronic-state conditioning and state-specific heads (energies, gradients, dipoles, oscillator strengths, neural partial charges) for excited-state photochemistry.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2611.32133", edgeNotes: "arXiv 2611.32133 abstract states OMNI-P3x's architecture is based on the AIMNet2 model and its pretrained weights (base model). Snippet-level; direct arXiv fetch egress-blocked." },
-  { from: "omni_p2x", to: "omni_p3x", label: "OMNI-P series", dashed: true, description: "Successor in the Dral-group OMNI-P family of universal excited-state potentials; OMNI-P3x moves the series onto an AIMNet2 backbone and adds state-specific neural partial charges.", edgeConfidence: "speculative", edgeNotes: "Both are MLatom-ecosystem universal excited-state NNPs in the OMNI-P naming series (OMNI-P1 -> OMNI-P2x -> OMNI-P3x); OMNI-P3x switches its architecture base to AIMNet2 rather than ANI/MS-ANI, so the link is naming/lineage-level, not shared architecture." },
-  { from: "mtp", to: "mirap", label: "Moment descriptors", description: "MIRAP ('Moment-Invariant Radial–Angular Potential') builds its atomic representation from moments of radial and angular neighbour lists, extending the moment-tensor descriptor philosophy of MTP into a universal, GPU-MD-co-designed potential family.", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level (arXiv:2612.16718): MIRAP uses moment descriptors over radial+angular neighbour lists and is named 'Moment-Invariant Radial–Angular'; conceptual descent from the moment-tensor/MTP descriptor family rather than literal code reuse. Kept probable." },
-  { from: "nep89", to: "mirap", label: "GPU-MD co-design", dashed: true, description: "NEP89 and MIRAP are concurrent universal descriptor-based potentials each co-designed with a GPU-resident molecular-dynamics engine (GPUMD / LAMMPS-Kokkos) for very high MD throughput; parallel efforts rather than a descent.", edgeConfidence: "speculative", edgeNotes: "Abstract-level (2026-12-12): both are universal, descriptor/invariant-flavoured potentials emphasising GPU MD throughput; no stated architectural descent. Kept speculative/dashed." },
-  { from: "alphanet", to: "speedforce", label: "Efficiency baseline", dashed: true, description: "SpeedForce targets AlphaNet-class equivariant accuracy at much higher throughput: AlphaNet is SpeedForce's primary accuracy/speed baseline across the Defective Bilayer Graphene, Formate Decomposition and Zeolite benchmarks, with SpeedForce adding hardware-aligned SFMP blocks and fused Triton kernels for large speedups.", edgeConfidence: "probable", edgeNotes: "Abstract/snippet-level (arXiv 2612.04770): AlphaNet is named as SpeedForce's main comparison baseline; relationship is an efficiency/accuracy baseline rather than a code-level derivation. Full paper egress-blocked." },
-  { from: "nequip", to: "speedforce", label: "equivariant MP lineage", dashed: true, description: "SpeedForce's SpeedForce Message Passing (SFMP) block is an equivariant message-passing architecture in the E(3)-equivariant tensor-product tradition pioneered by NequIP, specialised for hardware efficiency; a conceptual family link rather than a direct descendant.", edgeConfidence: "speculative", edgeNotes: "Conceptual lineage inferred from the SpeedForce abstract (arXiv 2612.04770) describing an equivariant message-passing potential; no explicit citation of NequIP read (full paper egress-blocked)." },
-  // HyFF (2026): Hyra's speed-accuracy-frontier atomic foundation model family
-  { from: "mace", to: "hyff", label: "Cartesian equivariant MP", dashed: true, description: "HyFF's V1 models (presto–largo) are higher-order equivariant message-passing potentials carrying scalar/vector/rank-2 Cartesian tensor features (ℓ≤2), placing them in the Cartesian-tensor branch of the equivariant message-passing tradition rather than descending from MACE's spherical-harmonic ACE formulation.", edgeConfidence: "speculative", edgeNotes: "README-level (2026-12-08, Tencent-Hunyuan/Hyra-results): HyFF is a conservative message-passing equivariant potential with Cartesian tensor features; no cited descent from MACE. Conceptual family link only, kept speculative/dashed." },
-  { from: "uma", to: "hyff", label: "Atomic foundation peer", dashed: true, description: "UMA and HyFF are both universal atomic foundation models spanning molecules (OMol25) and inorganic materials (OMat24) with charge/spin conditioning; HyFF benchmarks its molecular models against UMA (andante matches UMA-S-1.2 force error at ~29x the speed), but uses its own Cartesian/SO(3)-SO(2) architecture, so this is a peer/baseline link, not lineage.", edgeConfidence: "speculative", edgeNotes: "README/abstract-level (2026-12-08): HyFF (arXiv 2612.07616) reports speed/accuracy comparisons against UMA-S on OMol25; independently developed architectures and groups. Peer/benchmark link, kept speculative/dashed." },
-  { from: "dpa4", to: "hyff", label: "Matbench/OMol baseline", dashed: true, description: "HyFF's primary V1.5 models are benchmarked head-to-head against the DPA4 family: mat-pro is reported on par with DPA-4.1-Max-OAM-PFT on Matbench Discovery at ~76x its MD speed, and mol-pro reports lower OMol25 energy/force errors than DPA4-Pro at ~15.5x its speed. Benchmark/baseline relationship, not architectural descent.", edgeConfidence: "speculative", edgeNotes: "README-level (2026-12-08, Tencent-Hunyuan/Hyra-results): HyFF uses DPA-4.1-Max / DPA4-Pro as its leading published baselines on Matbench Discovery and OMol25; author-reported, no shared architecture. Kept speculative/dashed." },
-  { from: "gptff_mol", to: "gptff_metal", label: "GPTFF family (GPTFF2)", description: "GPTFF-metal is the metal/alloy specialization from the same Atomly/IOP CAS group as GPTFF-mol, built on the upgraded GPTFF2 graph-transformer architecture (per-atom energy summation, Legendre-polynomial angle encoding, optional local multi-head attention); a sibling GPTFF-family potential rather than a direct descent.", edgeConfidence: "probable", edgeSource: "https://github.com/atomly-materials-research-lab/GPTFF2", edgeNotes: "2026-12-10: both GPTFF-mol (github.com/atomly-materials-research-lab/GPTFF) and GPTFF-metal (GPTFF2 repo) come from the Atomly/IOP CAS group and share the GPTFF lineage; GPTFF2 is the upgraded architecture. Repo README confirms the shared family and the original GPTFF/GPTFF-mol relationship. Same-family sibling link — kept probable. Direct arXiv fetch egress-blocked." },
-  { from: "eqv2", to: "gptff_metal", label: "OMat24 training data", dashed: true, description: "GPTFF-metal is trained on ~24M metal/alloy configurations from OMat24, the Meta FAIR Open Materials 2024 dataset for which Equiformer V2 is the reference baseline model; a shared-training-data peer relationship, not an architectural descent.", edgeConfidence: "speculative", edgeNotes: "2026-12-10: GPTFF2 pretrained/OMAT24-Metal README states training on the OMat24 metal/alloy subset (~24.3M configs, 60 metals). eqV2 is the canonical OMat24 baseline potential, so the link marks shared training data rather than lineage — kept speculative/dashed." },
+  { from: "tfn", to: "nequip", label: "Tensor field layers", description: "NequIP builds its equivariant atomic interactions on convolutional layers introduced in Tensor Field Networks.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/2101.03164" },
+  { from: "tfn", to: "se3t", label: "Equivariant attention", description: "The SE(3)-Transformer weights tensor field network convolutions with attention that depends on the input features.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/2006.10503" },
+  { from: "nequip", to: "allegro", label: "Framework extension", description: "The official Allegro implementation extends the NequIP software framework with a strictly local equivariant model.", edgeConfidence: "verified", edgeSource: "https://github.com/mir-group/allegro" },
+  { from: "orb_v2", to: "orb", label: "v2 → v3", description: "Orb-v3 retains the basic architecture and diffusion pretraining of Orb-v2 and introduces conservative models alongside direct force prediction.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/2504.06231" },
+  { from: "orb", to: "orbmol", label: "Molecular adaptation", description: "OrbMol uses the Orb-v3 architecture, trains on OMol25 and adds inputs for total charge and spin multiplicity.", edgeConfidence: "verified", edgeSource: "https://huggingface.co/Orbital-Materials/OrbMol" },
+  { from: "orbmol", to: "orbmol_v2", label: "Learned electrostatics", description: "OrbMol-v2 extends OrbMol with learned atomic charges constrained to the system charge and a long-range Coulomb energy term.", edgeConfidence: "verified", edgeSource: "https://github.com/orbital-materials/orb-models/blob/main/MODELS.md" },
+  { from: "pet", to: "petmad", label: "PET trained on MAD", description: "PET-MAD fits the Point Edge Transformer architecture to energies and forces from the MAD dataset.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/2503.14118" },
+  { from: "esen", to: "uma", label: "eSEN backbone", description: "UMA builds on eSEN and adds conditioning on charge, spin and the target electronic structure settings.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/html/2506.23971v2" },
+  { from: "gemnet", to: "jmp", label: "Shared backbone", description: "JMP jointly pretrains a GemNet-OC backbone across multiple datasets with separate prediction heads.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/2310.16802" },
+  { from: "bpnn", to: "ani_1", label: "Modified symmetry functions", description: "ANI-1 adapts the Behler–Parrinello network and its symmetry functions to encode the chemical environment of each atom.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/1610.08935" },
+  { from: "ace", to: "grace", label: "Graph basis", description: "GRACE extends the atomic cluster expansion with graph basis functions that represent interactions beyond a single local environment.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/2311.16326" },
+  { from: "gap", to: "snap", label: "Linear bispectrum model", description: "SNAP uses the bispectrum descriptors of the original GAP formulation and fits a linear model for atomic energies.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/1409.3880" },
+  { from: "ani_1", to: "ani_1x", label: "Active learning", description: "ANI-1x updates ANI-1 with an actively selected training set built using disagreement among network predictions.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/1801.09319" },
+  { from: "ani_1x", to: "ani_1ccx", label: "CCSD(T)* transfer", description: "The authors trained ANI-1ccx by fine-tuning ANI-1x networks on a smaller set of approximate CCSD(T)/CBS energies.", edgeConfidence: "verified", edgeSource: "https://doi.org/10.1038/s41467-019-10827-4" },
+  { from: "aimnet", to: "aimnet_nse", label: "Spin-charge equilibration", description: "AIMNet-NSE extends AIMNet with a neural spin-charge equilibration step that accounts for total molecular charge and spin multiplicity.", edgeConfidence: "verified", edgeSource: "https://doi.org/10.1038/s41467-021-24904-0" },
+  { from: "nequip", to: "nequix", label: "Compact NequIP", description: "Nequix simplifies the NequIP architecture and uses equivariant root-mean-square normalization.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2508.16067" },
+  { from: "sevennet", to: "sevennet_omni", label: "Multi-fidelity training", description: "SevenNet-Omni uses the multi-fidelity SevenNet-MF architecture to train jointly across 15 datasets.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/2510.11241" },
+  { from: "sevennet_omni", to: "sevennet_nano", label: "Distillation", description: "SevenNet-Omni serves as the teacher for training the smaller SevenNet-Nano model.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/2604.10887" },
+  { from: "mace", to: "mace_polar1", label: "Polarisation", description: "MACE-POLAR-1 extends the MACE architecture to model long-range electrostatics and induction.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2602.19411" },
+  { from: "dpa2", to: "dpa3", label: "DPA series", description: "DPA-3 follows DPA-2 in the DeePMD-kit series and uses message passing over line graphs.", edgeConfidence: "verified", edgeSource: "https://docs.deepmodeling.com/projects/deepmd/en/latest/index.html" },
+  { from: "grace", to: "grace_off", label: "Organic liquids", description: "GRACE-OFF uses the GRACE architecture to model organic liquids.", edgeConfidence: "verified", edgeSource: "https://pubmed.ncbi.nlm.nih.gov/42917463/" },
+  { from: "aimnet2", to: "aceff", label: "Charge equilibration", description: "AceFF-2 adapts AIMNet2’s charge equilibration and long-range Coulomb treatment within its TensorNet2 architecture.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/html/2601.00581v1" },
+  { from: "mace", to: "mace_osaka26", label: "Heavy elements", description: "MACE-Osaka26 uses the MACE architecture and adds HE26 heavy-element data to the MACE-Osaka24 training set.", edgeConfidence: "verified", edgeSource: "https://github.com/qiqb-osaka/mace-osaka26" },
+  { from: "mace", to: "mace_mag", label: "Magnetic moments", description: "Magnetic MACE extends MACE with atomic magnetic moments that rotate alongside atomic positions.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/html/2604.08143v1" },
+  { from: "allegro", to: "allegro_moe", label: "Mixture of experts", description: "Allegro-MoE uses Allegro networks of different capacities as local experts for different regions of a simulation.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2604.26143" },
+  { from: "spookynet", to: "gems", label: "SpookyNet backbone", description: "GEMS uses SpookyNet to model biomolecular interactions, including explicit dispersion and electrostatics.", edgeConfidence: "verified", edgeSource: "https://www.science.org/doi/10.1126/sciadv.adn4397" },
+  { from: "mace", to: "mace_mh1", label: "Multi-head replay", description: "MACE-MH-1 modifies how MACE shares weights across elements and trains multiple prediction heads with replay across chemical domains.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2510.25380" },
+  { from: "painn", to: "hydragnn", label: "PaiNN backbone", description: "The HydraGNN-GFM architecture search selected PaiNN for the shared message-passing network behind the dataset-specific prediction heads.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2604.15380" },
+  { from: "petmad", to: "petmad15", label: "MAD-1.5 training", description: "PET-MAD-1.5 updates the PET-MAD series with r²SCAN training data for 102 elements.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2603.02089v1" },
+  { from: "petmad", to: "pet_oam_xl", label: "Larger PET model", description: "PET-OAM-XL scales up the architecture used in PET-MAD and targets materials discovery with a different training mix.", edgeConfidence: "verified", edgeSource: "https://actu.epfl.ch/news/a-new-reference-model-for-machine-learning-driven/" },
+  { from: "ace", to: "tace", label: "Cartesian tensors", description: "TACE constructs an atomic cluster expansion using irreducible Cartesian tensors for scalar and tensor properties.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2509.14961" },
+  { from: "mattersim", to: "mattersim_mt", label: "Structure sampling", description: "MatterSim-v1 drives structure sampling for MatterSim-MT. The new multi-task model uses a separate transformer inspired by GeoMFormer.", edgeConfidence: "verified", edgeSource: "https://www.microsoft.com/en-us/research/wp-content/uploads/2026/05/MatterSimMT.pdf#page=22" },
+  { from: "dtnn", to: "schnet", label: "Continuous filters", description: "SchNet is a DTNN variant that updates atomic representations with continuous-filter convolutions.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/1712.06113" },
+  { from: "megnet", to: "m3gnet", label: "Three-body terms", description: "M3GNet extends the MEGNet architecture with explicit three-body interactions.", edgeConfidence: "verified", edgeSource: "https://matgl.ai/matgl.models.html" },
+  { from: "nep_orig", to: "nep89", label: "89-element model", description: "NEP89 applies the neuroevolution potential architecture to a training set spanning 89 elements.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2504.21286" },
+  { from: "nep_orig", to: "qnep", label: "Dynamic charges", description: "qNEP extends NEP with environment-dependent partial charges and explicit long-range electrostatics.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2601.19034" },
+  { from: "nep_orig", to: "orion", label: "Organic force field", description: "ORION uses the NEP framework to model systems containing C, H, O, N, S and P.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2604.05769" },
+  { from: "pfp_orig", to: "pfp_v8", label: "r²SCAN support", description: "Version 8 of the Preferred Potential family adds an r²SCAN training set covering 70 elements.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/html/2603.11063v1" },
+  { from: "equiformer_v1", to: "eqv2", label: "Equiformer V2", description: "Equiformer V2 modifies Equiformer’s attention, activation and normalization to handle higher-degree tensors.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2306.12059" },
+  { from: "scn", to: "escn", label: "Equivariant messages", description: "eSCN retains the SCN architecture and replaces the message computation with equivariant convolutions in edge-aligned frames.", edgeConfidence: "verified", edgeSource: "https://proceedings.mlr.press/v202/passaro23a/passaro23a.pdf#page=6" },
+  { from: "escn", to: "eqv2", label: "eSCN convolutions", description: "Equiformer V2 uses eSCN convolutions to reduce the cost of processing higher-degree representations.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2306.12059" },
+  { from: "painn", to: "visnet", label: "Gated updates", description: "ViSNet follows PaiNN in using gated equivariant blocks to update scalar and vector node embeddings.", edgeConfidence: "verified", edgeSource: "https://www.nature.com/articles/s41467-023-43720-2" },
+  { from: "deepmd", to: "dpa1", label: "Attention", description: "DPA-1 adds an attention mechanism to the Deep Potential framework.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2208.08236" },
+  { from: "dpa1", to: "dpa2", label: "Repformer layers", description: "DPA-2 follows DPA-1 in the Deep Potential series, stacking Repformer layers on the initial atomic representations for multi-task learning.", edgeConfidence: "verified", edgeSource: "https://www.nature.com/articles/s41524-024-01493-2" },
+  { from: "mace", to: "mace_mp0", label: "MPtrj training", description: "MACE-MP-0 is a MACE potential trained on Materials Project trajectories covering 89 elements.", edgeConfidence: "verified", edgeSource: "https://github.com/ACEsuit/mace-foundations/blob/main/README.md" },
+  { from: "mace", to: "mace_off", label: "Organic force field", description: "MACE-OFF23 uses the MACE architecture to model organic molecules, with training data drawn in part from SPICE.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/2312.15211" },
+  { from: "omni_p1", to: "omni_p2x", label: "Excited states", description: "OMNI-P2x combines the all-in-one learning approach of OMNI-P1 with multi-state training to predict excited states.", edgeConfidence: "verified", edgeSource: "https://www.nature.com/articles/s41467-026-71380-5" },
+  { from: "mace", to: "mace4ir", label: "Infrared spectra", description: "MACE4IR uses an ensemble of MACE networks to predict molecular energies, forces and dipole moments for infrared spectroscopy.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2508.19118" },
+  { from: "e2former", to: "ubio_molfm", label: "E2Former-V2", description: "UBio-MolFM uses E2Former-V2, which extends E2Former’s node-based attention to model both short- and long-range interactions.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/html/2602.17709v2" },
+  { from: "deepmd", to: "emff_2025", label: "Deep Potential model", description: "The authors developed EMFF-2025 with DeePMD-kit for simulations of energetic materials containing C, H, N and O.", edgeConfidence: "verified", edgeSource: "https://github.com/MingjieWen/General-NNP-model-for-C-H-N-O-Energetic-Materials" },
+  { from: "nep_orig", to: "nep_cg", label: "Coarse graining", description: "NEP-CG trains the NEP framework on time-averaged forces from atomistic simulations with constrained coarse-grained beads.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2603.01234" },
+  { from: "esen", to: "esen_moe", label: "Mixture of experts", description: "InstaDeep’s mlip v2 adds a mixture-of-experts variant to the eSEN architecture.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2605.22698" },
+  { from: "painn", to: "t_painn", label: "Transfer learning", description: "T-PaiNN pretrains a PaiNN model on classical force-field data and fine-tunes it on DFT data.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2603.24752" },
+  { from: "mace_polar1", to: "csp_mace_angstrom", label: "Crystal packing", description: "CSP-MACE-Å uses MACE-POLAR-1 as a component of its crystal potential and adds a learned intermolecular correction and a dispersion term.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/2605.28905#page=3" },
+  { from: "dpa3", to: "dpa4", label: "DPA successor", description: "DeepModeling identifies DPA-3 as the predecessor of DPA4, which uses equivariant convolutions in a local coordinate frame.", edgeConfidence: "verified", edgeSource: "https://blogs.deepmodeling.com/DPA4_05_22_2026/" },
+  { from: "escn", to: "dpa4", label: "SO(2) convolution", description: "DPA4 builds its edge-local convolution on eSCN’s reduction of SO(3) tensor products to SO(2) operations.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/2606.02419#page=4" },
+  { from: "dpa4", to: "dpa4c", label: "Compact variant", description: "DPA4C is a distinct compact descriptor in the DPA4 family. Its default configuration reads each local environment once without message passing.", edgeConfidence: "verified", edgeSource: "https://docs.deepmodeling.com/projects/deepmd/en/latest/model/dpa4c.html" },
+  { from: "nequip", to: "nequip_oam", label: "OAM models", description: "The NequIP-OAM foundation potentials use NequIP’s equivariant message-passing architecture.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2607.28461" },
+  { from: "allegro", to: "allegro_oam", label: "OAM models", description: "The Allegro-OAM foundation potentials use Allegro’s strictly local equivariant architecture.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2607.28461" },
+  { from: "uma", to: "tip", label: "Gibbs free energy", description: "The TIP[UMA] implementation uses UMA as the underlying potential for predicting Gibbs free energies as a function of temperature and pressure.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2608.14502" },
+  { from: "sevennet", to: "sevennet_polar", label: "Born charges", description: "SevenNet-Polar extends SevenNet to predict Born effective charges, optionally alongside energy, forces and stress.", edgeConfidence: "verified", edgeSource: "https://github.com/AugustinLu/SevenNet-Polar" },
+  { from: "allegro", to: "branchip", label: "Adaptive computation", description: "Branchlegro implements BranchIP within Allegro, using learned routing to decide which features need further tensor products.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2610.02013" },
+  { from: "uma", to: "anysolv", label: "UMA initialization", description: "AnySolv initializes its mixture-of-experts solvation model from the UMA-S 1.2 checkpoint (uma-s-1p2).", edgeConfidence: "verified", edgeSource: "https://github.com/Ant-on-knee/anysolv" },
+  { from: "dpa4c", to: "dpa4c_lr", label: "Electrostatics", description: "DPA4C-LR adds a charge prediction head to the DPA4C descriptor and trains it jointly with a reciprocal-space electrostatic term.", edgeConfidence: "verified", edgeSource: "https://github.com/AM3GroupHub/deepmd-lr" },
+  { from: "painn", to: "iann", label: "PaiNN checkpoints", description: "IANN distributes pretrained PaiNN models at the PBE, RPBE and r²SCAN levels of theory.", edgeConfidence: "verified", edgeSource: "https://github.com/changzhiai/IANN#6-foundation-models" },
+  { from: "alignn", to: "alignn2", label: "Native PyTorch", description: "ALIGNN 2.0 implements ALIGNN in native PyTorch, making DGL optional.", edgeConfidence: "verified", edgeSource: "https://github.com/atomgptlab/alignn" },
+  { from: "aimnet2", to: "omni_p3x", label: "Excited states", description: "OMNI-P3x extends the AIMNet2 architecture and initializes it from pretrained AIMNet2 weights to predict ground- and excited-state properties.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/2611.32133#page=4" },
+  { from: "ace", to: "mace", label: "Higher-order messages", description: "MACE uses the atomic cluster expansion to construct higher-body-order messages within the Multi-ACE framework.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/2206.07697" },
+  { from: "nequip", to: "sevennet", label: "NequIP backbone", description: "SevenNet builds on the NequIP architecture and supports distributed molecular dynamics in LAMMPS.", edgeConfidence: "verified", edgeSource: "https://github.com/MDIL-SNU/SevenNet" },
+  { from: "escn", to: "esen", label: "SO(2) convolution", description: "eSEN uses the SO(2) convolution layer introduced in eSCN for its edge updates.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/2502.12147" },
+  { from: "ani_1x", to: "ani", label: "Adds S, F and Cl", description: "ANI-2x extends the ANI-1x model to cover sulfur, fluorine and chlorine in addition to hydrogen, carbon, nitrogen and oxygen.", edgeConfidence: "verified", edgeSource: "https://doi.org/10.1021/acs.jctc.0c00121" },
+  { from: "pet", to: "pet_uafd", label: "Experimental calibration", description: "PET-UAFD calibrates an ensemble of Point Edge Transformer models trained on different DFT references against experimental data.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/2604.24607#page=4" },
+  { from: "matris", to: "matris_moe", label: "Mixture of experts", description: "MatRIS-MoE scales the MatRIS architecture with sparse experts for joint training across multiple domains.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/html/2604.15821v1" },
 ];

@@ -9,6 +9,8 @@ import {
   type VerificationStatus,
 } from "@/data/landscape";
 
+import { datasetList, theoryList, trainingSearch } from "@/data/training";
+
 type SortKey = "label" | "year" | "category" | "license" | "maintenance";
 type SortDir = "asc" | "desc";
 
@@ -87,6 +89,7 @@ export default function ModelsTable({ models }: { models: ModelNode[] }) {
           String(m.year),
           m.elementsCovered ?? "",
           ...(m.tags ?? []),
+          ...trainingSearch(m),
         ]
           .join(" ")
           .toLowerCase();
@@ -155,7 +158,7 @@ export default function ModelsTable({ models }: { models: ModelNode[] }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter by name, author, tag…"
-            aria-label="Filter the model table by name, author, category, license, tag, or elements covered"
+            aria-label="Filter the model table by name, author, category, license, tag, elements, training dataset, or level of theory"
             className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-400 dark:focus:ring-blue-500"
           />
         </span>
@@ -282,6 +285,12 @@ export default function ModelsTable({ models }: { models: ModelNode[] }) {
                 );
               })}
               <th scope="col" className="px-3 py-2 font-semibold">
+                Training data
+              </th>
+              <th scope="col" className="px-3 py-2 font-semibold">
+                Level of theory
+              </th>
+              <th scope="col" className="px-3 py-2 font-semibold">
                 Status
               </th>
               <th scope="col" className="px-3 py-2 font-semibold">
@@ -299,7 +308,7 @@ export default function ModelsTable({ models }: { models: ModelNode[] }) {
             {sorted.length === 0 && (
               <tr>
                 <td
-                  colSpan={COLUMNS.length + 5}
+                  colSpan={COLUMNS.length + 7}
                   className="px-3 py-6 text-center text-slate-500 dark:text-slate-400"
                 >
                   No models match that search.
@@ -338,6 +347,12 @@ export default function ModelsTable({ models }: { models: ModelNode[] }) {
                   >
                     {m.label}
                   </Link>
+                  {m.hostedUrl && (
+                    <a href={m.hostedUrl} target="_blank" rel="noreferrer"
+                      className="ml-1 inline-block rounded bg-zinc-200 px-1.5 text-xs text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100 hover:underline">
+                      Hosted only
+                    </a>
+                  )}
                   <div
                     className="text-xs text-slate-500 dark:text-slate-400 font-normal"
                     itemProp="author"
@@ -367,6 +382,12 @@ export default function ModelsTable({ models }: { models: ModelNode[] }) {
                   ) : (
                     <span className="text-slate-400 dark:text-slate-500">—</span>
                   )}
+                </td>
+                <td className="px-3 py-2">
+                  <span className="block max-w-xs whitespace-normal text-xs">{datasetList(m)}</span>
+                </td>
+                <td className="px-3 py-2 whitespace-normal text-xs" title={theoryList(m)}>
+                  {[...new Set(m.levelsOfTheory?.map((entry) => entry.theory))].join(", ") || "—"}
                 </td>
                 <td className="px-3 py-2">
                   <VerificationBadge status={effectiveVerificationStatus(m)} />

@@ -26,12 +26,14 @@ const CATEGORIES: readonly Category[] = [
   "Invariant",
   "Transformer",
   "Descriptor",
+  "Undisclosed",
 ];
 const CAT_BG: Record<Category, string> = {
   Equivariant: "bg-red-400 dark:bg-red-500",
   Invariant: "bg-blue-500",
   Transformer: "bg-green-700 dark:bg-green-600",
   Descriptor: "bg-orange-400 dark:bg-orange-600",
+  Undisclosed: "bg-zinc-500 dark:bg-zinc-400",
 };
 
 const fmt = (n: number) => n.toLocaleString("en-US");

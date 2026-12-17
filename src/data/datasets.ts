@@ -37,7 +37,6 @@ export const DATASETS: DatasetEntry[] = [
       "OMol-25",
       "OMol",
       "Open Molecules 2025",
-      "SPICE2 (subset of OMol25)",
     ],
     domain: ["molecules", "biomolecules", "electrolytes", "metal complexes"],
     paperUrl: "https://arxiv.org/abs/2505.08762",
@@ -99,8 +98,9 @@ export const DATASETS: DatasetEntry[] = [
     aliases: ["OPoly26", "Open Polymers 2026"],
     domain: ["polymers", "molecules"],
     notes:
-      "~6.57M DFT single points on capped substructures of diverse polymer chains (per secondary summaries of the Orbital Materials release; primary-source check pending — no URL is recorded until verified).",
-    verificationStatus: "needs_review",
+      "Polymer data used alongside OMol25 in OrbMol-v2 at ωB97M-V/def2-TZVPD.",
+    sourceUrl: "https://github.com/orbital-materials/orb-models/blob/main/MODELS.md",
+    verificationStatus: "partially_verified",
   },
   {
     datasetId: "mptrj",
@@ -162,14 +162,14 @@ export const DATASETS: DatasetEntry[] = [
   {
     datasetId: "qm7x",
     name: "QM7-X",
-    aliases: ["QM7-X", "QM7X", "QM7"],
+    aliases: ["QM7-X", "QM7X"],
     domain: ["molecules"],
     verificationStatus: "needs_review",
   },
   {
     datasetId: "md17",
     name: "MD17",
-    aliases: ["MD17", "rMD17", "revised MD17"],
+    aliases: ["MD17"],
     domain: ["molecules"],
     notes:
       "MD trajectories of small molecules; rMD17 is the revised, tighter-DFT revision.",
@@ -214,7 +214,7 @@ export const DATASETS: DatasetEntry[] = [
   },
   {
     datasetId: "matpes",
-    name: "MATPES",
+    name: "MatPES",
     aliases: ["MATPES", "MATPES-r2SCAN", "MATPES-PBE"],
     domain: ["materials"],
     verificationStatus: "needs_review",
@@ -260,6 +260,27 @@ export const DATASETS: DatasetEntry[] = [
       "r2SCAN-D4 DFT dataset for metal-organic frameworks: 85,524 configurations spanning 19,950 unique frameworks and 79 elements, covering empty and gas-loaded structures, geometry optimizations, equations of state, and finite-temperature MD (arXiv 2608.28100).",
     verificationStatus: "partially_verified",
   },
+  { datasetId: "ani1", name: "ANI-1", aliases: ["ANI-1"], domain: ["molecules"], verificationStatus: "needs_review" },
+  { datasetId: "ani2x", name: "ANI-2x", aliases: ["ANI-2x"], domain: ["molecules"], verificationStatus: "needs_review" },
+  { datasetId: "mad15", name: "MAD-1.5", aliases: ["MAD-1.5"], domain: ["materials"], verificationStatus: "needs_review" },
+  { datasetId: "mad16", name: "MAD-1.6", aliases: ["MAD-1.6"], domain: ["materials"], verificationStatus: "needs_review" },
+  { datasetId: "mpf", name: "MPF.2021.2.8", aliases: ["MPF.2021.2.8"], domain: ["materials"], verificationStatus: "needs_review" },
+  { datasetId: "mp_r2scan", name: "MP-r²SCAN", aliases: ["MP-r²SCAN"], domain: ["materials"], verificationStatus: "needs_review" },
+  { datasetId: "mp_aloe", name: "MP-ALOE", aliases: ["MP-ALOE"], domain: ["materials"], verificationStatus: "needs_review" },
+  { datasetId: "he26", name: "HE26", aliases: ["HE26"], domain: ["materials"], verificationStatus: "needs_review" },
+  { datasetId: "mdr_phonon", name: "MDR Phonon PBE", aliases: ["MDR Phonon PBE"], domain: ["materials"], verificationStatus: "needs_review" },
+  { datasetId: "off23", name: "MACE-OFF23", aliases: ["MACE-OFF23"], domain: ["molecules"], verificationStatus: "needs_review" },
+  { datasetId: "oc25", name: "OC25", aliases: ["OC25"], domain: ["catalysts"], verificationStatus: "needs_review" },
+  { datasetId: "pubchemqc", name: "PubChemQC", aliases: ["PubChemQC"], domain: ["molecules"], verificationStatus: "needs_review" },
+  { datasetId: "aimnet2", name: "AIMNet2 data", aliases: ["AIMNet2 data"], domain: ["molecules"], verificationStatus: "needs_review" },
+  { datasetId: "ocean", name: "Ocean", aliases: ["Ocean"], domain: ["molecules"], verificationStatus: "needs_review" },
+  { datasetId: "ions12", name: "Ions-12", aliases: ["Ions-12"], domain: ["molecules"], verificationStatus: "needs_review" },
+  { datasetId: "jarvis_dft", name: "JARVIS-DFT", aliases: ["JARVIS-DFT"], domain: ["materials"], verificationStatus: "needs_review" },
+  { datasetId: "ubio_mol26", name: "UBio-Mol26", aliases: ["UBio-Mol26"], domain: ["biomolecules"], verificationStatus: "needs_review" },
+  { datasetId: "openlam", name: "OpenLAM-v1", aliases: ["OpenLAM-v1"], domain: ["materials"], verificationStatus: "needs_review" },
+  { datasetId: "qm7", name: "QM7", aliases: ["QM7"], domain: ["molecules"], verificationStatus: "needs_review" },
+  { datasetId: "rmd17", name: "rMD17", aliases: ["rMD17", "revised MD17"], domain: ["molecules"], verificationStatus: "needs_review" },
+  { datasetId: "3bpa", name: "3BPA", aliases: ["3BPA"], domain: ["molecules"], verificationStatus: "needs_review" },
 ];
 
 export const DATASET_BY_ID: ReadonlyMap<string, DatasetEntry> = new Map(
@@ -287,10 +308,3 @@ for (const d of DATASETS) {
 export function resolveDatasetId(label: string): string | undefined {
   return ALIAS_TO_ID.get(normalize(label));
 }
-
-// Datasets exposed in the "Trained on dataset" filter. An id is added here
-// ONLY once every model trained on it has had its `trainedDatasets`
-// normalized — otherwise the filter would under-report and mislead. OMol25 is
-// fully normalized as of Phase 4; others remain TODO (see
-// audit/model_metadata_warnings.md and CONTRIBUTING.md).
-export const FILTERABLE_DATASET_IDS: readonly string[] = ["omol25"];

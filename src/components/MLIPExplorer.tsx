@@ -41,12 +41,12 @@ import {
   type TrainingScope,
   type EdgeConfidence,
 } from "@/data/landscape";
-import {
-  FILTERABLE_DATASET_IDS,
-  datasetDisplayName,
-  getDataset,
-} from "@/data/datasets";
+import TrainingFilters from "@/components/TrainingFilters";
+import { datasetList, levelLabel, matchesTraining, trainingOptions, trainingSearch } from "@/data/training";
+
 import OnboardingTour from "@/components/OnboardingTour";
+
+const TRAINING = trainingOptions(INITIAL_NODES.filter((n): n is ModelNode => n.type === "node"));
 
 // Subtle curation-status pill shown in the model detail panel (next to the
 // category badge). Mirrors the table's VerificationBadge styling. Driven by
@@ -231,35 +231,6 @@ const LAYERED_SPACING_Y = 1.15;
 const LAYERED_COLUMN_GAP = 280 * LAYERED_SPACING_X;
 const LAYERED_SAME_COL_GAP = 200 * LAYERED_SPACING_Y;
 
-// Default palette tuned for general legibility. Pairs each category with a
-// Tailwind color family for the card border, background, and dark variants.
-const CATEGORY_STYLES_DEFAULT: Record<Category, string> = {
-  Equivariant:
-    "bg-red-50 border-red-500 text-red-900 hover:shadow-red-200 dark:bg-red-950/50 dark:border-red-400 dark:text-red-100 dark:hover:shadow-red-900/40",
-  Invariant:
-    "bg-blue-50 border-blue-500 text-blue-900 hover:shadow-blue-200 dark:bg-blue-950/50 dark:border-blue-400 dark:text-blue-100 dark:hover:shadow-blue-900/40",
-  Transformer:
-    "bg-green-50 border-green-600 text-green-900 hover:shadow-green-200 dark:bg-green-950/50 dark:border-green-400 dark:text-green-100 dark:hover:shadow-green-900/40",
-  Descriptor:
-    "bg-orange-50 border-orange-500 text-orange-900 hover:shadow-orange-200 dark:bg-orange-950/50 dark:border-orange-400 dark:text-orange-100 dark:hover:shadow-orange-900/40",
-};
-
-const CATEGORY_ICONS: Record<Category, LucideIcon> = {
-  Equivariant: Box,
-  Invariant: Layers,
-  Transformer: Zap,
-  Descriptor: Database,
-};
-
-// Color swatch per category for the filter/legend dot. Values intentionally
-// mirror the node card palette so the filter row doubles as a color legend.
-const CATEGORY_SWATCH_DEFAULT: Record<Category, string> = {
-  Equivariant: "bg-red-500",
-  Invariant: "bg-blue-500",
-  Transformer: "bg-green-600",
-  Descriptor: "bg-orange-500",
-};
-
 // Color buckets derived from the multi-axis tag fields. We bin by the most
 // common (equivariance, architecture, attention) combinations rather than
 // painting every distinct tuple a different colour — six buckets cover
@@ -269,6 +240,7 @@ type ColorBucket =
   | "inv-gnn"      // invariant GNN (SchNet, DimeNet, M3GNet, CHGNet)
   | "descriptor"   // descriptor + regression / NN (BPNN, GAP, ANI, ACE, MTP)
   | "learnt"       // learnt / data-augmented equivariance (Orb, MatterSim)
+  | "hosted"      // documented hosted-only release
   | "unknown";     // unverified or ambiguous tag fields
 
 const BUCKET_LABEL: Record<ColorBucket, string> = {
@@ -276,6 +248,7 @@ const BUCKET_LABEL: Record<ColorBucket, string> = {
   "inv-gnn": "Invariant GNN",
   descriptor: "Descriptor",
   learnt: "Learnt equivariance",
+  hosted: "Hosted only",
   unknown: "Unclassified",
 };
 
@@ -288,6 +261,8 @@ const BUCKET_STYLES_DEFAULT: Record<ColorBucket, string> = {
     "bg-orange-50 border-orange-500 text-orange-900 hover:shadow-orange-200 dark:bg-orange-950/50 dark:border-orange-400 dark:text-orange-100 dark:hover:shadow-orange-900/40",
   learnt:
     "bg-purple-50 border-purple-500 text-purple-900 hover:shadow-purple-200 dark:bg-purple-950/50 dark:border-purple-400 dark:text-purple-100 dark:hover:shadow-purple-900/40",
+  hosted:
+    "bg-zinc-200 border-zinc-600 text-zinc-900 hover:shadow-zinc-300 dark:bg-zinc-800 dark:border-zinc-300 dark:text-zinc-50 dark:hover:shadow-zinc-900/40",
   unknown:
     "bg-slate-50 border-slate-400 text-slate-700 hover:shadow-slate-200 dark:bg-slate-800/50 dark:border-slate-500 dark:text-slate-200 dark:hover:shadow-slate-900/40",
 };
@@ -297,6 +272,7 @@ const BUCKET_SWATCH_DEFAULT: Record<ColorBucket, string> = {
   "inv-gnn": "bg-blue-500",
   descriptor: "bg-orange-500",
   learnt: "bg-purple-500",
+  hosted: "bg-zinc-600 dark:bg-zinc-300",
   unknown: "bg-slate-400",
 };
 
@@ -305,6 +281,7 @@ const BUCKET_ICONS: Record<ColorBucket, LucideIcon> = {
   "inv-gnn": Layers,
   descriptor: Database,
   learnt: Sparkles,
+  hosted: ExternalLink,
   unknown: HelpCircle,
 };
 
@@ -315,6 +292,7 @@ const BUCKET_ICONS: Record<ColorBucket, LucideIcon> = {
 // taxonomic split. Models with insufficient tag data fall through to
 // "unknown".
 function colorBucketOf(node: ModelNode): ColorBucket {
+  if (node.hostedUrl) return "hosted";
   if (node.equivariance === "learnt") return "learnt";
   if (node.architecture === "descriptor") return "descriptor";
   if (node.equivariance === "constrained") return "eq-gnn";
@@ -332,6 +310,7 @@ const CATEGORY_FILTERS: readonly FilterType[] = [
   "Invariant",
   "Transformer",
   "Descriptor",
+  "Undisclosed",
 ] as const;
 
 const isCategoryFilter = (value: string | null): value is FilterType =>
@@ -343,8 +322,6 @@ type LayoutMode = "layered" | "force" | "timeline";
 const LAYOUT_STORAGE_KEY = "mliphub.layout";
 const EDGE_LABELS_STORAGE_KEY = "mliphub.edgeLabels";
 const SHOW_CONNECTIONS_STORAGE_KEY = "mliphub.showConnections";
-const UNVERIFIED_EDGES_STORAGE_KEY = "mliphub.unverifiedEdges";
-
 // Human-readable wording for each edge trust tier, used by tooltips and the
 // connection detail panel so unverified links are always clearly marked.
 const EDGE_CONFIDENCE_LABELS: Record<EdgeConfidence, string> = {
@@ -478,6 +455,7 @@ function computeForcePositions(
     "Transformer",
     "Invariant",
     "Descriptor",
+    "Undisclosed",
   ];
   // Category cluster centres — chosen so the four families fan out into
   // distinct regions instead of overlapping at the origin.
@@ -486,6 +464,7 @@ function computeForcePositions(
     Transformer: { x: 1100, y: -700 },
     Invariant: { x: -1100, y: 700 },
     Descriptor: { x: 1100, y: 700 },
+    Undisclosed: { x: 0, y: 0 },
   };
 
   const byCategory = new Map<Category, ModelNode[]>();
@@ -730,12 +709,13 @@ function computeTimelinePositions(
   // Lane order: top → bottom. Equivariant first (the dominant family) so
   // the lineage chain reads naturally from top-left. Descriptors at the
   // bottom mirror the layered view.
-  const lanes: Category[] = ["Equivariant", "Transformer", "Invariant", "Descriptor"];
+  const lanes: Category[] = ["Equivariant", "Transformer", "Invariant", "Descriptor", "Undisclosed"];
   const laneIndex: Record<Category, number> = {
     Equivariant: 0,
     Transformer: 1,
     Invariant: 2,
     Descriptor: 3,
+    Undisclosed: 4,
   };
 
   // A year is split into months only when it is crowded enough that one lane
@@ -1240,7 +1220,7 @@ function computeCompactLayeredLayout(
       topBandBoundary = (sub0Y + sub1Y) / 2;
       zoneGapTop = bandMaxY;
     }
-    if (bandIdx === sortedBands.length - 1 && bandIdx > 0) {
+    if (bandIdx === 1) {
       zoneGapBot = cursorY;
     }
 
@@ -1289,11 +1269,13 @@ export default function MLIPExplorer() {
       equivariance: Set<Equivariance>;
       architecture: Set<Architecture>;
       trainedDatasets: Set<string>;
+      theories: Set<string>;
     } & Record<BoolAxisKey, Set<"yes" | "no">>
   >({
     equivariance: new Set(),
     architecture: new Set(),
     trainedDatasets: new Set(),
+    theories: new Set(),
     usesAttention: new Set(),
     longRange: new Set(),
     hasFoundationVariant: new Set(),
@@ -1325,12 +1307,10 @@ export default function MLIPExplorer() {
   // follows the layout. An explicit choice is remembered and always wins.
   const [connectionsPref, setConnectionsPref] = useState<boolean | null>(null);
   const showConnections = connectionsPref ?? layout === "timeline";
-  const [showUnverifiedEdges, setShowUnverifiedEdges] = useState(false);
+
   const [hoveredEdgeIdx, setHoveredEdgeIdx] = useState<number | null>(null);
   const [forceOverrides, setForceOverrides] = useState<Record<string, Vec2>>({});
   const [viewCitationCopied, setViewCitationCopied] = useState(false);
-  const CATEGORY_STYLES = CATEGORY_STYLES_DEFAULT;
-  const CATEGORY_SWATCH = CATEGORY_SWATCH_DEFAULT;
   const BUCKET_STYLES = BUCKET_STYLES_DEFAULT;
   const BUCKET_SWATCH = BUCKET_SWATCH_DEFAULT;
 
@@ -1429,9 +1409,6 @@ export default function MLIPExplorer() {
     const connections = window.localStorage.getItem(SHOW_CONNECTIONS_STORAGE_KEY);
     if (connections === "on") setConnectionsPref(true);
     if (connections === "off") setConnectionsPref(false);
-    const unverified = window.localStorage.getItem(UNVERIFIED_EDGES_STORAGE_KEY);
-    if (unverified === "on") setShowUnverifiedEdges(true);
-    if (unverified === "off") setShowUnverifiedEdges(false);
     try {
       const raw = window.localStorage.getItem(FORCE_OVERRIDES_STORAGE_KEY);
       if (raw) {
@@ -1461,13 +1438,6 @@ export default function MLIPExplorer() {
     setConnectionsPref(next);
     if (typeof window !== "undefined") {
       window.localStorage.setItem(SHOW_CONNECTIONS_STORAGE_KEY, next ? "on" : "off");
-    }
-  };
-
-  const updateShowUnverifiedEdges = (next: boolean) => {
-    setShowUnverifiedEdges(next);
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(UNVERIFIED_EDGES_STORAGE_KEY, next ? "on" : "off");
     }
   };
 
@@ -1526,8 +1496,9 @@ export default function MLIPExplorer() {
     const eqParam = params.get("eq");
     const archParam = params.get("arch");
     const datasetParam = params.get("dataset");
+    const theoryParam = params.get("theory");
     const boolParams = BOOL_FILTER_AXES.map((a) => params.get(a.param));
-    if (eqParam || archParam || datasetParam || boolParams.some(Boolean)) {
+    if (eqParam || archParam || datasetParam || theoryParam || boolParams.some(Boolean)) {
       const splitToSet = <T extends string>(s: string | null, allowed: readonly T[]): Set<T> => {
         if (!s) return new Set<T>();
         const allowedSet = new Set(allowed as readonly string[]);
@@ -1538,7 +1509,8 @@ export default function MLIPExplorer() {
       const next = {
         equivariance: splitToSet<Equivariance>(eqParam, EQUIVARIANCE_VALUES),
         architecture: splitToSet<Architecture>(archParam, ARCHITECTURE_VALUES),
-        trainedDatasets: splitToSet<string>(datasetParam, FILTERABLE_DATASET_IDS),
+        trainedDatasets: splitToSet<string>(datasetParam, TRAINING.datasets),
+        theories: splitToSet<string>(theoryParam, TRAINING.theories),
         usesAttention: new Set<"yes" | "no">(),
         longRange: new Set<"yes" | "no">(),
         hasFoundationVariant: new Set<"yes" | "no">(),
@@ -1582,6 +1554,7 @@ export default function MLIPExplorer() {
     setOrDelete("eq", tagFilters.equivariance as Set<string>);
     setOrDelete("arch", tagFilters.architecture as Set<string>);
     setOrDelete("dataset", tagFilters.trainedDatasets);
+    setOrDelete("theory", tagFilters.theories);
     for (const a of BOOL_FILTER_AXES) {
       setOrDelete(a.param, tagFilters[a.key] as Set<string>);
     }
@@ -2192,6 +2165,7 @@ export default function MLIPExplorer() {
         ...(n.properties ?? []),
         ...(n.coverage ?? []),
         ...(n.useCases ?? []),
+        ...trainingSearch(n),
       ]
         .join(" • ")
         .toLowerCase();
@@ -2216,14 +2190,7 @@ export default function MLIPExplorer() {
         if (val !== true && val !== false) return false;
         if (!set.has(val ? "yes" : "no")) return false;
       }
-      if (tagFilters.trainedDatasets.size > 0) {
-        // Uses only the normalized `trainedDatasets`; models not yet normalized
-        // (absent) are excluded rather than inferred from `trainingData`.
-        const ds = n.trainedDatasets;
-        if (!ds || !ds.some((id) => tagFilters.trainedDatasets.has(id)))
-          return false;
-      }
-      return true;
+      return matchesTraining(n, tagFilters.trainedDatasets, tagFilters.theories);
     };
 
     const items = positionedModels.map((n) => {
@@ -2449,13 +2416,8 @@ export default function MLIPExplorer() {
     return `${head}${body}${note}`;
   };
 
-  // Phase 5 graph cleanup — which edges are drawn at all:
-  // - the clicked (selected) edge always stays visible;
-  // - selecting a model reveals only that model's own connections ("relevant
-  //   edges only"), any confidence, with unverified ones visually marked;
-  // - otherwise nothing is drawn unless "Show connections" is on, and that
-  //   global view includes only VERIFIED edges unless the explicit
-  //   "Include unverified edges" toggle is also enabled.
+  // The catalogue contains only source-backed links. Selecting a model
+  // isolates its incident links even if the global overlay is off.
   const visibleEdgeIdx = useMemo(() => {
     const visible = new Set<number>();
     edges.forEach((edge, idx) => {
@@ -2471,16 +2433,10 @@ export default function MLIPExplorer() {
         }
         return;
       }
-      if (!showConnections) return;
-      if (
-        effectiveEdgeConfidence(edge) === "verified" ||
-        showUnverifiedEdges
-      ) {
-        visible.add(idx);
-      }
+      if (showConnections) visible.add(idx);
     });
     return visible;
-  }, [edges, selectedEdge, selectedNode, showConnections, showUnverifiedEdges]);
+  }, [edges, selectedEdge, selectedNode, showConnections]);
 
   // Resolve an edge's SVG path and label anchor for the active layout. Shared
   // by the renderer and the label de-overlap pass below so both agree on
@@ -2982,11 +2938,8 @@ export default function MLIPExplorer() {
   // also cite the original model paper via paperUrl.
   const buildCitation = (node: ModelNode) => {
     const citeKey = `mliphub_${node.id}`;
-    const howpublished = node.paperUrl
-      ? `\\url{${node.paperUrl}}`
-      : node.githubUrl
-        ? `\\url{${node.githubUrl}}`
-        : "\\url{https://www.mliphub.com}";
+    const url = node.paperUrl ?? node.hostedUrl ?? node.githubUrl ?? "https://www.mliphub.com";
+    const howpublished = `\\url{${url}}`;
     return `@misc{${citeKey},
   title        = {{${node.label}}},
   author       = {${node.author}},
@@ -3038,6 +2991,8 @@ export default function MLIPExplorer() {
       parts.push(`architecture=${Array.from(tagFilters.architecture).sort().join(",")}`);
     if (tagFilters.trainedDatasets.size)
       parts.push(`dataset=${Array.from(tagFilters.trainedDatasets).sort().join(",")}`);
+    if (tagFilters.theories.size)
+      parts.push(`theory=${Array.from(tagFilters.theories).sort().join(",")}`);
     for (const a of BOOL_FILTER_AXES) {
       const set = tagFilters[a.key];
       if (set.size)
@@ -3323,6 +3278,50 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
           {selectedNode.desc}
         </div>
 
+        <div className="space-y-3 text-sm text-slate-700 dark:text-slate-200">
+          <div>
+            <h3 className="font-semibold mb-1">Training data</h3>
+            {selectedNode.entityType === "architecture" && (
+              <p className="text-xs mb-1">Examples from published fits using this architecture.</p>
+            )}
+            <p>{datasetList(selectedNode)}</p>
+            {selectedNode.trainedDatasets?.length && selectedNode.trainingData?.length &&
+              datasetList(selectedNode) !== selectedNode.trainingData.join(", ") ? (
+              <details className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                <summary className="cursor-pointer">Training notes</summary>
+                {selectedNode.trainingData.join(" · ")}
+              </details>
+            ) : null}
+          </div>
+          <div>
+            <h3 className="font-semibold mb-1">Level of theory</h3>
+            {selectedNode.levelsOfTheory?.length ? (
+              <ul className="space-y-2">
+                {selectedNode.levelsOfTheory.map((level, index) => (
+                  <li key={index}>
+                    <a href={level.source} target="_blank" rel="noreferrer"
+                      className="text-blue-700 dark:text-blue-300 hover:underline">
+                      {levelLabel(level)} <ExternalLink size={12} className="inline" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-slate-500 dark:text-slate-400">
+                {selectedNode.entityType === "architecture" ? "Depends on the trained model" : "Not yet documented"}
+              </p>
+            )}
+          </div>
+          {!!selectedNode.levelsOfTheory?.length && (
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Training records link to their sources and await curator review.
+            </p>
+          )}
+          {selectedNode.hostedUrl && (
+            <p className="font-medium">Hosted access only · No public weights listed</p>
+          )}
+        </div>
+
         {/*
           Training scope and inference axes render ONLY from curated,
           source-backed ModelMeta fields (trainingScope, inferenceCost,
@@ -3403,25 +3402,28 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
 
         <div className="space-y-2">
           <a
-            href={selectedNode.githubUrl ?? searchUrl}
+            href={selectedNode.hostedUrl ?? selectedNode.githubUrl ?? searchUrl}
             target="_blank"
             rel="noreferrer"
             className="flex items-center justify-center gap-2 w-full bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 py-3 rounded-xl font-semibold transition shadow-lg shadow-slate-200 dark:shadow-slate-950/60 active:scale-95"
           >
-            <Github size={18} /> View Code / GitHub
+            {selectedNode.hostedUrl ? (
+              <><ExternalLink size={18} /> View hosted model</>
+            ) : selectedNode.githubUrl ? (
+              <><Github size={18} /> View code or weights</>
+            ) : (
+              <><Search size={18} /> Search for code</>
+            )}
           </a>
 
-          <a
-            href={
-              selectedNode.paperUrl ??
-              `https://scholar.google.com/scholar?q=${encodeURIComponent(selectedNode.label)}`
-            }
+          {selectedNode.paperUrl && <a
+            href={selectedNode.paperUrl}
             target="_blank"
             rel="noreferrer"
             className="flex items-center justify-center gap-2 w-full text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 text-[0.75em] font-semibold hover:underline"
           >
-            Read Technical Paper <ExternalLink size={10} />
-          </a>
+            Read technical paper <ExternalLink size={10} />
+          </a>}
 
           <a
             href={searchUrl}
@@ -3738,7 +3740,7 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                   style={{ left: node.x, top: node.y }}
                   aria-pressed={isSelected}
                   aria-describedby="mliphub-node-help"
-                  aria-label={`${node.label}, ${node.category} model from ${node.year} by ${node.author}. Press Enter to view details, arrow keys to move between models.${isDraggable ? " In force-directed layout you can also drag this card." : ""}`}
+                  aria-label={`${node.label}, ${node.hostedUrl ? "hosted only, " : ""}${node.category} model from ${node.year} by ${node.author}. Press Enter to view details, arrow keys to move between models.${isDraggable ? " In force-directed layout you can also drag this card." : ""}`}
                   itemScope
                   itemType="https://schema.org/SoftwareSourceCode"
                   data-model-id={node.id}
@@ -3781,10 +3783,10 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                   {node.githubUrl && (
                     <meta itemProp="codeRepository" content={node.githubUrl} />
                   )}
-                  {(node.paperUrl || node.githubUrl) && (
+                  {(node.paperUrl || node.hostedUrl || node.githubUrl) && (
                     <meta
                       itemProp="url"
-                      content={node.paperUrl ?? node.githubUrl ?? ""}
+                      content={node.paperUrl ?? node.hostedUrl ?? node.githubUrl ?? ""}
                     />
                   )}
                   {node.license && (
@@ -3855,7 +3857,7 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                         window.setTimeout(() => setSearchFocused(false), 120)
                       }
                       placeholder="Search by model, organisation, tag, or year…"
-                      aria-label="Search models by name, author, year, tag, license, framework, or domain"
+                      aria-label="Search models by name, author, year, tag, license, framework, domain, training dataset, or theory"
                       autoComplete="off"
                       className="w-full pl-7 pr-7 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[0.8125em] text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-300 dark:focus:ring-blue-700"
                     />
@@ -4040,13 +4042,6 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                     ...(showConnections
                       ? [
                           {
-                            key: "unverified",
-                            label: "Include unverified edges",
-                            on: showUnverifiedEdges,
-                            set: updateShowUnverifiedEdges,
-                            hint: "Also draw probable / speculative links (faded and dashed).",
-                          },
-                          {
                             key: "edgeLabels",
                             label: "Show edge labels",
                             on: edgeLabelsVisible,
@@ -4088,10 +4083,8 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                     </button>
                   ))}
                   <p className="text-[0.625em] mt-1 text-slate-400 dark:text-slate-500 leading-snug">
-                    Connections default to on in the timeline, where the lineage
-                    is the whole point, and off in the other layouts. Only
-                    source-verified links are drawn unless you include the
-                    unverified ones. Selecting a model always reveals its own.
+                    Connections are on by default in the timeline. Select a model
+                    to see its documented connections, or a link to read its source.
                   </p>
                 </div>
 
@@ -4103,6 +4096,7 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                     {(tagFilters.equivariance.size +
                       tagFilters.architecture.size +
                       tagFilters.trainedDatasets.size +
+                      tagFilters.theories.size +
                       BOOL_FILTER_AXES.reduce(
                         (acc, a) => acc + tagFilters[a.key].size,
                         0,
@@ -4114,6 +4108,7 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                             equivariance: new Set(),
                             architecture: new Set(),
                             trainedDatasets: new Set(),
+                            theories: new Set(),
                             usesAttention: new Set(),
                             longRange: new Set(),
                             hasFoundationVariant: new Set(),
@@ -4276,56 +4271,19 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                     axis is active.
                   </p>
 
-                  {FILTERABLE_DATASET_IDS.length > 0 && (
-                    <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
-                      <div
-                        className="inline-flex items-center gap-1 text-[0.625em] font-semibold text-slate-500 dark:text-slate-400 mb-1 cursor-help"
-                        title="Filter to models whose normalized training datasets include the selected dataset."
-                      >
-                        Trained on dataset
-                        <HelpCircle
-                          size={10}
-                          aria-hidden="true"
-                          className="opacity-50"
-                        />
-                      </div>
-                      <div className="flex flex-wrap gap-1">
-                        {FILTERABLE_DATASET_IDS.map((id) => {
-                          const active = tagFilters.trainedDatasets.has(id);
-                          return (
-                            <button
-                              key={id}
-                              type="button"
-                              aria-pressed={active}
-                              title={getDataset(id)?.notes}
-                              onClick={() =>
-                                setTagFilters((prev) => {
-                                  const next = new Set(prev.trainedDatasets);
-                                  if (next.has(id)) next.delete(id);
-                                  else next.add(id);
-                                  return { ...prev, trainedDatasets: next };
-                                })
-                              }
-                              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[0.6875em] font-semibold border transition ${
-                                active
-                                  ? "bg-blue-600 text-white border-blue-600 ring-2 ring-blue-300 dark:bg-blue-500 dark:border-blue-500 dark:ring-blue-700"
-                                  : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                              }`}
-                            >
-                              {active && (
-                                <Check size={10} aria-hidden="true" className="-ml-0.5" />
-                              )}
-                              {datasetDisplayName(id)}
-                            </button>
-                          );
-                        })}
-                      </div>
-                      <p className="text-[0.625em] mt-1 text-slate-400 dark:text-slate-500 leading-snug">
-                        Only datasets with complete model coverage are shown;
-                        more appear as model&ndash;dataset links are verified.
-                      </p>
-                    </div>
-                  )}
+                  <TrainingFilters
+                    options={TRAINING}
+                    trainedDatasets={tagFilters.trainedDatasets}
+                    theories={tagFilters.theories}
+                    onToggle={(axis, id) =>
+                      setTagFilters((prev) => {
+                        const next = new Set(prev[axis]);
+                        if (next.has(id)) next.delete(id);
+                        else next.add(id);
+                        return { ...prev, [axis]: next };
+                      })
+                    }
+                  />
                 </div>
 
                 <div className="border-t border-slate-100 dark:border-slate-800 mt-3 pt-3">
@@ -4339,6 +4297,7 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                         "inv-gnn",
                         "descriptor",
                         "learnt",
+                        "hosted",
                         "unknown",
                       ] as const
                     ).map((bucket) => (

@@ -39,14 +39,15 @@ Everything on the canvas is defined in this one file. There are three shapes:
 {
   id: string;                       // unique, lowercase, no spaces (e.g. "mace", "orb_v3")
   type: "node";
-  category: "Equivariant" | "Invariant" | "Transformer" | "Descriptor";
+  category: "Equivariant" | "Invariant" | "Transformer" | "Descriptor" | "Undisclosed";
   label: string;                    // display name (e.g. "MACE", "Orb-v3")
   year: number;                     // publication year
   author: string;                   // lab / org (e.g. "Cambridge (Csányi group)")
   x: number;                        // canvas x coordinate (top-left of card)
   y: number;                        // canvas y coordinate
   desc: string;                     // 1-2 sentence technical description
-  githubUrl?: string;               // required for new models
+  githubUrl?: string;               // canonical code or weights
+  hostedUrl?: string;               // official page for hosted-only access
   paperUrl?: string;                // strongly preferred (arXiv > journal > preprint)
   isNew?: boolean;                  // optional: animates the card briefly
   dimmed?: boolean;                 // computed at render-time; don't set manually
@@ -67,40 +68,36 @@ Everything on the canvas is defined in this one file. There are three shapes:
 }
 ```
 
-There are currently two zones: `zone_eq` (Equivariant & Transformers) and `zone_inv` (Invariant & Descriptors). Usually you won't touch these.
+The layered view has two architecture bands and a separate band for models
+whose architecture has not been disclosed.
 
-### `Edge` — a conceptual relationship
+### Documenting a connection
+
+Keep an edge only when a primary source documents a direct relationship.
+For example, the downstream model may use the upstream model's architecture,
+checkpoint or predictions. Label the precise dependency. A comparison, shared
+training set or shared lab alone is insufficient. Leave a node unconnected if
+its lineage is unclear.
 
 ```ts
 {
-  from: string;                     // ModelNode.id
-  to: string;                       // ModelNode.id
-  label?: string;                   // short label drawn along the curve
-  dashed?: boolean;                 // dashed line for weaker / speculative links
-  description?: string;            // long-form explanation (edge detail panel)
-  edgeConfidence?: "verified" | "probable" | "speculative" | "unknown";
-  edgeSource?: string;             // citation backing the relationship
-  edgeNotes?: string;              // what was checked / what's pending
+  from: "orbmol",
+  to: "orbmol_v2",
+  label: "Learned electrostatics",
+  description: "OrbMol-v2 adds learned atomic charges and long-range electrostatics to OrbMol.",
+  edgeConfidence: "verified",
+  edgeSource: "https://github.com/orbital-materials/orb-models/blob/main/MODELS.md",
 }
 ```
-
-Edge trust rules: an edge with no explicit `edgeConfidence` inherits the
-historical curation via `effectiveEdgeConfidence` — solid edges count as
-`probable`, dashed ones as `speculative`; neither is ever treated as verified.
-Setting `edgeConfidence: "verified"` **requires** `edgeSource`
-(validator-enforced). The graph shows no edges by default; the
-"Show connections" view draws only verified edges unless the user explicitly
-enables "Include unverified edges", and selecting a model reveals just that
-model's own connections with unverified ones faded/dashed.
 
 ---
 
 ## Adding a model — step by step
 
-1. **Pick a category** (`Equivariant`, `Invariant`, `Transformer`, or `Descriptor`).
+1. **Pick a category** (`Equivariant`, `Invariant`, `Transformer`, or `Descriptor`). Use `Undisclosed` when the release does not specify its architecture.
 2. **Find an empty slot** on the canvas. See the **Coordinate system** section below.
 3. **Add the node object** in the appropriate lane section of `INITIAL_NODES`.
-4. **Add 1–3 conceptual edges** tying it into the existing lineage (its predecessor, a concurrent peer, or a successor).
+4. **Add documented connections** if the primary sources establish them.
 5. **Run the checks:**
 
        npm run check:landscape
@@ -117,8 +114,9 @@ The canvas uses absolute positioning. Key constants:
 
 - **Card size:** `CARD_WIDTH = 176`, `CARD_HEIGHT = 72`
 - **Zones:**
-  - `zone_eq`: `x=50, y=50, width=1660, height=400` (top band)
-  - `zone_inv`: `x=50, y=480, width=1100, height=500` (bottom band)
+  - `zone_eq`: `x=50, y=50, width=3070, height=400` (top band)
+  - `zone_inv`: `x=50, y=480, width=1620, height=500`
+  - `zone_undisclosed`: `x=50, y=1030, width=1200, height=230`
 
 ### Current lane layout
 
@@ -130,6 +128,7 @@ The canvas uses absolute positioning. Key constants:
 | Lane 2b | Descriptor mid-row | 650 | 100, 380, 660, 950 |
 | Lane 3 | Invariant GNNs | 750 | 100, 380, 660, 950 |
 | Lane 3b | Speed-optimized / derived | 900 | 100, 380, 660, 950, 1230 |
+| Lane 4 | Undisclosed architecture | 1090 | 110, 390, 670, 950 |
 
 Horizontal spacing is **~280 units** between column centres. Keep it consistent so the layout stays readable.
 
@@ -145,7 +144,7 @@ Horizontal spacing is **~280 units** between column centres. Keep it consistent 
 
 ## URL & description conventions
 
-- **`githubUrl`** is **required** for new models. Point at the canonical implementation (not a fork).
+- **`githubUrl`** should point at the canonical implementation or weights. For a hosted-only model, supply **`hostedUrl`** instead and include the official release URL in `verifiedSources`. Check the access terms. A missing repository alone does not establish that weights are private.
 - **`paperUrl`** is **strongly preferred**, in this order: arXiv > published journal > preprint server > blog post. Avoid marketing pages.
 - **Descriptions** must be:
   - 1–2 sentences, ≤ ~280 characters
@@ -157,7 +156,7 @@ Horizontal spacing is **~280 units** between column centres. Keep it consistent 
 
 ## Review bar
 
-MLIP Hub is **open and curator-reviewed**. Any published MLIP with a public code repository is eligible. A curator (currently the Lule Laboratory team) makes the final call based on:
+MLIP Hub is **open and curator-reviewed**. Published MLIPs with public implementations or documented hosted releases are eligible for review. A curator (currently the Lule Laboratory team) makes the final call based on:
 
 - **Relevance** — does this add a genuinely distinct architecture, training dataset, or use case?
 - **Maintained status** — is the code repo archived, or actively maintained?
@@ -252,11 +251,17 @@ Only source-checked datasets carry a `paperUrl` / `license`; the rest are
   using **`datasetId`s** (e.g. `["omol25", "omat24"]`). `check:landscape` fails
   if an id isn't in the registry. Keep this separate from the free-form
   `trainingData` provenance text — do not infer one from the other.
-- A dataset becomes selectable in the explorer's **Trained on dataset** filter
-  only when its id is added to `FILTERABLE_DATASET_IDS`, which should happen
-  **only after every model trained on it has a normalized `trainedDatasets`** —
-  otherwise the filter under-reports. OMol25 is fully normalized; others are
-  TODO.
+- The explorer lists datasets linked to at least one model. Only list actual
+  training uses, including documented research fits. Do not infer links from
+  benchmark names. Indicate relabelling, distillation and subsets in the notes.
+- Add `levelsOfTheory` for sourced training targets. Each record has a
+  `theory`, a primary `source` URL and `datasets` drawn from that model's
+  `trainedDatasets`. Use `[]` for a target without a named dataset. Include
+  `variant` for the checkpoint or head and `details` for the basis set or
+  other qualifications. The combined filters require a matching record.
+  For example, `{ theory: "ωB97M-V", datasets: ["omol25"], details: "def2-TZVPD", source: "https://github.com/orbital-materials/orb-models/blob/main/MODELS.md" }`.
+- Dataset and theory filters accept comma-separated values in the URL,
+  such as `?dataset=omat24,mptrj&theory=PBE%2BU`. Coverage is partial.
 - `fineTuningDatasets` / `evaluationDatasets` / `benchmarkDatasets` relationship
   types are **not implemented yet** (Phase 4 did `trainedDatasets` first); add
   them the same way when needed.

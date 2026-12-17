@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, Plus, X } from "lucide-react";
 import type { ModelNode } from "@/data/landscape";
 
+import { datasetList, theoryList, trainingSearch } from "@/data/training";
+
 const MAX_COMPARE = 4;
 
 const formatBoolNullable = (v: boolean | null | undefined): string => {
@@ -110,8 +112,20 @@ const FIELDS: Field[] = [
     render: (m) => m.elementsCovered ?? "—",
   },
   {
+    key: "trainedDatasets",
+    label: "Training datasets",
+    text: datasetList,
+    render: datasetList,
+  },
+  {
+    key: "levelsOfTheory",
+    label: "Level of theory",
+    text: theoryList,
+    render: theoryList,
+  },
+  {
     key: "trainingData",
-    label: "Training data",
+    label: "Training notes",
     text: (m) =>
       m.trainingData && m.trainingData.length > 0
         ? m.trainingData.join(", ")
@@ -132,6 +146,7 @@ const FIELDS: Field[] = [
     label: "Links",
     text: (m) =>
       [
+        m.hostedUrl ? `Hosted only: ${m.hostedUrl}` : null,
         m.githubUrl ? `Code: ${m.githubUrl}` : null,
         m.paperUrl ? `Paper: ${m.paperUrl}` : null,
       ]
@@ -139,6 +154,12 @@ const FIELDS: Field[] = [
         .join(" | ") || "—",
     render: (m) => (
       <div className="flex flex-col gap-1">
+        {m.hostedUrl && (
+          <a href={m.hostedUrl} target="_blank" rel="noreferrer"
+            className="text-zinc-700 dark:text-zinc-300 underline text-xs">
+            Hosted only
+          </a>
+        )}
         {m.githubUrl && (
           <a
             href={m.githubUrl}
@@ -410,7 +431,7 @@ function ModelPicker({
     if (!q) return remaining.slice(0, 8);
     return remaining
       .filter((m) =>
-        [m.label, m.author, m.category, ...(m.tags ?? [])]
+        [m.label, m.author, m.category, ...(m.tags ?? []), ...trainingSearch(m)]
           .join(" ")
           .toLowerCase()
           .includes(q),

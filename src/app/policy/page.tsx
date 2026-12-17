@@ -96,11 +96,22 @@ export default function PolicyPage() {
       <section id="qualifies" className="space-y-3 mb-8 scroll-mt-24">
         <h2 className="text-xl font-semibold">What qualifies as a node</h2>
         <p>
-          Any published machine-learning interatomic potential with a public
-          code repository is eligible. To merit its own node (versus a
+          Published machine-learning interatomic potentials with public code
+          or a documented hosted release are eligible for review. To merit its own node (versus a
           description inside a parent entry), a model must introduce a
           <em> distinct architecture, training dataset, or use case</em>. Minor
           version bumps or re-trainings are folded into their parent.
+        </p>
+        <p>
+          Grey cards labelled <strong>Hosted only</strong> link to an official
+          provider release. A missing code link alone does not establish access
+          restrictions. We leave undisclosed architectures unclassified.
+        </p>
+        <p>
+          Connections require a primary source documenting a direct relationship.
+          Dataset and theory filters reflect recorded training runs, including
+          research variants. Missing metadata and benchmark results do not count
+          as matches.
         </p>
       </section>
 
