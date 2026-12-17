@@ -9736,6 +9736,114 @@
       "lastVerifiedDate": "2026-12-08",
       "verifiedBy": "llm_assisted",
       "evidenceNotes": "2026-12-08 auto-update: arXiv 2612.07616 ('HyFF: Atomic Foundation Models on the Speed–Accuracy Frontier', submitted 2026-12-04) corroborated via multiple web searches; the Tencent-Hunyuan/Hyra-results repository was cloned and its AI4Science/hyff/README.md and CITATION.cff read directly in-session (code + weights, Apache-2.0). HyFF is a family of eleven conservative message-passing potentials: V1 (presto, vivace, moderato, andante, largo) carry scalar/vector/rank-2 Cartesian tensor features (ℓ≤2) with per-element expert networks (hasMultipleExperts=true: active-params-per-atom << total params, e.g. presto 0.05M of 2.31M); largo adds edge-frame-mixing, global charge/spin attention and latent-charge electrostatics. V1.5 `-flash` models use tabulated-spline Cartesian blocks (C³ switching + ZBL for materials) for sub-ms MD; `-pro` models use a compact 24.4M six-layer l_max=5, m_max=2 SO(3)/SO(2) architecture with antipodal spherical-grid FFNs and physical long-range (Ewald/SPME for crystals; charge equilibration + dipoles + dispersion for molecules). Category recorded Equivariant; equivariance=constrained. author recorded 'Hyra Team (Tencent Hunyuan)' (arXiv lists Zihan Wang; CITATION.cff credits 'Hyra Team'). numElements=94 from the materials models' H–Pu coverage (molecular models H–Bi / 83 elements). Speed/accuracy tiers are author-reported (H20 GPUs; models not yet submitted to the public Matbench Discovery leaderboard, with a noted possible train/benchmark overlap caveat); full technical-report PDF not read (arXiv/HF egress-blocked). trainedDatasets omit 'MDR Phonon PBE' (no registry entry) — kept in free-form trainingData."
+    },
+    {
+      "id": "epic",
+      "type": "node",
+      "category": "Equivariant",
+      "label": "EPiC",
+      "year": 2026,
+      "author": "L. Nguyen, C. Pham, K. Xia, B. Nguyen",
+      "x": 12140,
+      "y": 150,
+      "desc": "Force-Field-Aligned Equivariant Path Complex NN: an E(3)-equivariant architecture lifting a structure into rank-0 atoms, rank-1 pairs, rank-2 angle paths and rank-3 torsion paths, giving invariant energies with conservative forces plus direct equivariant position prediction.",
+      "paperUrl": "https://arxiv.org/abs/2612.16752",
+      "isNew": true,
+      "coverage": [
+        "small organic molecules"
+      ],
+      "useCases": [
+        "molecular force field",
+        "ab-initio MD surrogate"
+      ],
+      "properties": [
+        "energy",
+        "forces"
+      ],
+      "maintenance": "experimental",
+      "lastReviewed": "2026-12-17",
+      "trainingData": [
+        "MD17 / rMD17 (small-molecule force-field benchmarks)"
+      ],
+      "trainedDatasets": [
+        "md17"
+      ],
+      "tags": [
+        "equivariant",
+        "path complex",
+        "higher-order",
+        "message-passing"
+      ],
+      "supportsCharges": null,
+      "supportsSpins": null,
+      "elementsCovered": "small organic molecules (MD17 / rMD17 benchmark set)",
+      "equivariance": "constrained",
+      "architecture": "gnn",
+      "entityType": "architecture",
+      "architectureFamily": "EPiC (equivariant path complex / higher-order simplicial)",
+      "verificationStatus": "partially_verified",
+      "verifiedSources": [
+        "https://arxiv.org/abs/2612.16752"
+      ],
+      "lastVerifiedDate": "2026-12-17",
+      "verifiedBy": "llm_assisted",
+      "evidenceNotes": "2026-12-17 auto-update: arXiv 2612.16752 ('Force-Field-Aligned Equivariant Path Complex Neural Networks for Learning Interatomic Potentials'; authors Long Nguyen, Cuong Pham, Kelin Xia, Binh Nguyen) corroborated across multiple independent web-search passes (abstract/HTML listings and aggregator pages). EPiC is an E(3)-equivariant 'path complex' architecture lifting configurations into rank-0 atoms / rank-1 pairs / rank-2 angle paths / rank-3 torsion paths; reported experiments on MD17 / rMD17 and other force-field benchmarks. Recorded as entityType 'architecture' (a new backbone evaluated on benchmarks, not a released foundation model), so trainingScope and the foundation/speed/accuracy claim fields are left unset pending the full paper. supportsCharges/supportsSpins set null (not described in the snippets). Direct arXiv PDF fetch blocked by the session network egress policy, so the full paper was not read. No official public code repository found at review time — the github.com/SuthPhy2Ai/EPIC hit is a DIFFERENT, unrelated project (EPIC = Energy-Propagated Intrinsic Confidence, an uncertainty-quantification framework, arXiv 2611.00942) — so githubUrl is intentionally omitted rather than guessed; paperUrl only."
+    },
+    {
+      "id": "facto_acks2",
+      "type": "node",
+      "category": "Equivariant",
+      "label": "FACTO-ACKS2",
+      "year": 2026,
+      "author": "T. Hu, R. Liu et al.",
+      "x": 12140,
+      "y": 320,
+      "desc": "Charge-density-informed FACTO extension for reactive electrode–electrolyte interfaces: pairs the local E(3)-equivariant FACTO potential with a nonlocal self-consistent ACKS2 electrostatic module, trained on reciprocal-space charge density plus energies and forces; targets Li-ion battery SEI.",
+      "paperUrl": "https://arxiv.org/abs/2612.23832",
+      "isNew": true,
+      "coverage": [
+        "electrode–electrolyte interfaces",
+        "battery materials"
+      ],
+      "useCases": [
+        "reactive interface MD",
+        "battery SEI modeling"
+      ],
+      "properties": [
+        "energy",
+        "forces"
+      ],
+      "maintenance": "experimental",
+      "lastReviewed": "2026-12-17",
+      "trainingData": [
+        "bespoke DFT dataset for reactive electrode–electrolyte interfaces (reciprocal-space charge density + energies + forces)"
+      ],
+      "tags": [
+        "equivariant",
+        "charge-density",
+        "ACKS2",
+        "long-range electrostatics",
+        "electrode-electrolyte",
+        "battery"
+      ],
+      "supportsCharges": true,
+      "supportsSpins": null,
+      "chargeSpinEvidence": "Title and abstract snippets (arXiv 2612.23832) describe FACTO-ACKS2 as 'charge-density-informed', trained against reciprocal-space charge densities, and pairing FACTO with a nonlocal self-consistent ACKS2 (atom-condensed Kohn–Sham, 2nd order) electrostatic/charge-response module; supportsCharges recorded true on that basis. Spin conditioning is not mentioned, so supportsSpins left null (unknown). Snippet-level; full paper not read (network egress policy).",
+      "elementsCovered": "electrode–electrolyte interface systems (Li-ion battery SEI; exact element set not confirmed from the full paper)",
+      "equivariance": "constrained",
+      "architecture": "gnn",
+      "longRange": true,
+      "entityType": "trained_model",
+      "architectureFamily": "FACTO (fast atom-centered tensor operator) + ACKS2",
+      "trainingScope": "domain_specific",
+      "datasetEvidence": "Training dataset recorded as a bespoke DFT set for reactive electrode–electrolyte interfaces (reciprocal-space charge density alongside energies and forces), per the abstract; no matching entry in src/data/datasets.ts, so kept as free-form trainingData rather than a trainedDatasets link. Exact dataset size/composition not confirmed from the full paper.",
+      "verificationStatus": "partially_verified",
+      "verifiedSources": [
+        "https://arxiv.org/abs/2612.23832"
+      ],
+      "lastVerifiedDate": "2026-12-17",
+      "verifiedBy": "llm_assisted",
+      "evidenceNotes": "2026-12-17 auto-update: arXiv 2612.23832 ('FACTO-ACKS2: A charge-density-informed machine learning interatomic potential for reactive electrode-electrolyte interfaces'; authors Taiping Hu, Runze Liu et al., cond-mat.mtrl-sci, ~2026-12-15) corroborated across multiple independent web-search passes. FACTO-ACKS2 pairs the local equivariant FACTO backbone with a nonlocal, self-consistent core-valence ACKS2 electrostatic module, is trained on reciprocal-space charge density plus energies/forces, targets Li-ion battery solid-electrolyte interfaces, and is reported to generalize to unseen solvents/additives and scale to multi-thousand-atom interfaces. Recorded as a distinct trained_model (different author group from base FACTO, arXiv 2611.03276 'Liu et al.'; adds charge-density training + long-range ACKS2 electrostatics) rather than folded into FACTO's desc. longRange set true from the nonlocal ACKS2 module; speed/accuracy/foundation claim fields left unset pending the full paper. Direct arXiv PDF fetch blocked by the session network egress policy, so the full paper was not read. No public code repository found at review time — githubUrl omitted rather than guessed; paperUrl only."
     }
   ],
   "groups": [
@@ -11919,6 +12027,42 @@
       "description": "GPTFF-metal is trained on ~24M metal/alloy configurations from OMat24, the Meta FAIR Open Materials 2024 dataset for which Equiformer V2 is the reference baseline model; a shared-training-data peer relationship, not an architectural descent.",
       "edgeConfidence": "speculative",
       "edgeNotes": "2026-12-10: GPTFF2 pretrained/OMAT24-Metal README states training on the OMat24 metal/alloy subset (~24.3M configs, 60 metals). eqV2 is the canonical OMat24 baseline potential, so the link marks shared training data rather than lineage — kept speculative/dashed."
+    },
+    {
+      "from": "tfn",
+      "to": "epic",
+      "label": "E(3)-equivariant tensors",
+      "dashed": true,
+      "description": "EPiC builds invariant energies and equivariant outputs from E(3)-equivariant tensor features over its atom/pair/angle/torsion path complex, placing it in the spherical-tensor equivariant tradition pioneered by Tensor Field Networks rather than as a direct code descendant.",
+      "edgeConfidence": "speculative",
+      "edgeNotes": "Conceptual lineage inferred from the EPiC abstract/snippets (arXiv 2612.16752) describing an E(3)-equivariant higher-order architecture; no explicit citation read (full paper egress-blocked). Kept speculative/dashed."
+    },
+    {
+      "from": "dimenet",
+      "to": "epic",
+      "label": "angular + higher-order",
+      "dashed": true,
+      "description": "EPiC's rank-2 angle paths and rank-3 torsion paths extend the directional/angular message-passing idea (bond angles, dihedrals) that DimeNet introduced into a full equivariant path-complex over atoms, pairs, angles and torsions; a conceptual family link rather than descent.",
+      "edgeConfidence": "speculative",
+      "edgeNotes": "Snippet-level (arXiv 2612.16752): EPiC encodes angles and torsions as higher-rank path objects, conceptually related to DimeNet-style directional/angular features; no cited derivation. Kept speculative/dashed."
+    },
+    {
+      "from": "facto",
+      "to": "facto_acks2",
+      "label": "+charge-density / ACKS2",
+      "description": "FACTO-ACKS2 extends the local E(3)-equivariant FACTO potential with a nonlocal self-consistent ACKS2 electrostatic module and charge-density-informed training (reciprocal-space charge density + energies/forces) for reactive electrode–electrolyte interfaces; a direct capability extension of the FACTO backbone.",
+      "edgeConfidence": "probable",
+      "edgeSource": "https://arxiv.org/abs/2612.23832",
+      "edgeNotes": "Abstract/snippet-level (arXiv 2612.23832): the model is named FACTO-ACKS2 and the abstract pairs 'a local equivariant FACTO model' with a nonlocal ACKS2 module. Near-certain derivation from FACTO (arXiv 2611.03276), but corroborated only from search snippets (full paper egress-blocked), so kept probable rather than verified."
+    },
+    {
+      "from": "mpnice",
+      "to": "facto_acks2",
+      "label": "charge equilibration",
+      "dashed": true,
+      "description": "FACTO-ACKS2's nonlocal self-consistent ACKS2 charge-response module places it in the same charge-aware / charge-equilibration MLIP family as MPNICE's message-passing + Qeq electrostatics; a conceptual peer link, not a derivation.",
+      "edgeConfidence": "speculative",
+      "edgeNotes": "Snippet-level: both add a nonlocal self-consistent charge model on top of a learned potential (ACKS2 vs Qeq); no stated relationship. Kept speculative/dashed."
     }
   ]
 }
