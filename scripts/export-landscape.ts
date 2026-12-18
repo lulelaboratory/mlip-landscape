@@ -9,6 +9,7 @@ import {
   type GroupNode,
   type Edge,
 } from "../src/data/landscape";
+import { theoryList } from "../src/data/training";
 import pkg from "../package.json";
 
 const SCHEMA_VERSION = "1";
@@ -80,6 +81,8 @@ const CSV_COLUMNS: Array<keyof ModelNode> = [
   "supportsSpins",
   "elementsCovered",
   "trainedDatasets",
+  "hostedUrl",
+  "levelsOfTheory",
 ];
 
 const escapeCsv = (v: unknown): string => {
@@ -92,7 +95,9 @@ const escapeCsv = (v: unknown): string => {
 const csvLines = [
   CSV_COLUMNS.join(","),
   ...models.map((m) =>
-    CSV_COLUMNS.map((col) => escapeCsv(m[col])).join(","),
+    CSV_COLUMNS.map((col) =>
+      escapeCsv(col === "levelsOfTheory" && m.levelsOfTheory ? theoryList(m) : m[col]),
+    ).join(","),
   ),
 ];
 writeFileSync(csvPath, csvLines.join("\n") + "\n");

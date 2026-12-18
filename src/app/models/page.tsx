@@ -15,17 +15,20 @@ export default function ModelsPage() {
   );
   return (
     <section
-      className="mx-auto w-full max-w-6xl px-4 sm:px-6 py-8 sm:py-12 overflow-y-auto"
+      className="mx-auto w-full min-w-0 max-w-6xl px-4 sm:px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:py-12 overflow-y-auto"
       aria-labelledby="models-table-heading"
     >
-      <header className="mb-6">
+      <header className="mb-4 md:mb-6">
         <h1
           id="models-table-heading"
           className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100"
         >
           All models
         </h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400 md:hidden">
+          Tap a model to explore it or select up to four to compare.
+        </p>
+        <p className="hidden md:block text-sm text-slate-500 dark:text-slate-400 mt-1">
           {models.length} machine-learning interatomic potentials. Click a
           column header to sort. Use the search to filter by name, author, tag,
           or category.

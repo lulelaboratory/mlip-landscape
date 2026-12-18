@@ -29,6 +29,7 @@ const VALID_CATEGORIES = new Set([
   "Invariant",
   "Transformer",
   "Descriptor",
+  "Undisclosed",
 ]);
 const VALID_MAINTENANCE = new Set<string>(MAINTENANCE_STATUSES);
 const VALID_FRAMEWORKS = new Set<string>(FRAMEWORK_TAGS);
@@ -142,7 +143,7 @@ for (const n of modelNodes) {
 
 // --- 4. Edge endpoint resolution + trust metadata ---
 const modelIds = new Set(modelNodes.map((n) => n.id));
-const VALID_EDGE_CONFIDENCE = new Set<string>(EDGE_CONFIDENCE_VALUES);
+const seenEdges = new Set<string>();
 for (const edge of INITIAL_EDGES as Edge[]) {
   if (!edge.from) push("edge-missing-from", `Edge missing 'from': ${JSON.stringify(edge)}`);
   if (!edge.to) push("edge-missing-to", `Edge missing 'to': ${JSON.stringify(edge)}`);
@@ -152,21 +153,14 @@ for (const edge of INITIAL_EDGES as Edge[]) {
   if (edge.to && !modelIds.has(edge.to)) {
     push("edge-dangling", `Edge ${edge.from} -> ${edge.to}: 'to' does not resolve to a ModelNode`);
   }
-  if (
-    edge.edgeConfidence !== undefined &&
-    !VALID_EDGE_CONFIDENCE.has(edge.edgeConfidence)
-  ) {
-    push(
-      "invalid-edgeConfidence",
-      `Edge ${edge.from} -> ${edge.to} has edgeConfidence "${edge.edgeConfidence}" (valid: ${[...VALID_EDGE_CONFIDENCE].join(", ")})`,
-    );
+  const key = `${edge.from} -> ${edge.to}`;
+  if (edge.from === edge.to || seenEdges.has(key)) {
+    push("invalid-edge", `Self-link or duplicate edge: ${key}`);
   }
-  // No-silent-claims for edges: a "verified" relationship must cite a source.
-  if (edge.edgeConfidence === "verified" && !edge.edgeSource) {
-    push(
-      "edge-verified-without-source",
-      `Edge ${edge.from} -> ${edge.to} is "verified" but has no edgeSource`,
-    );
+  seenEdges.add(key);
+  if (edge.edgeConfidence !== "verified" || !edge.edgeSource || !validHttpsUrl(edge.edgeSource)
+      || !edge.description?.trim() || edge.dashed) {
+    push("unsupported-edge", `Edge ${key} requires a verified, cited explanation and solid line`);
   }
 }
 
@@ -202,16 +196,29 @@ for (let i = 0; i < modelNodes.length; i++) {
 }
 
 // --- 6. URL syntax ---
-const validHttpsUrl = (value: string) => {
+function validHttpsUrl(value: string) {
   try {
     const u = new URL(value);
     return u.protocol === "https:" || u.protocol === "http:";
   } catch {
     return false;
   }
-};
+}
 
 for (const n of modelNodes) {
+  if (n.hostedUrl !== undefined && (!validHttpsUrl(n.hostedUrl) ||
+      !n.verifiedSources?.includes(n.hostedUrl) || n.githubUrl)) {
+    push("invalid-hosted", `Model ${n.id} must cite its hosted-only release and omit a public repository`);
+  }
+  if (new Set(n.trainedDatasets).size !== (n.trainedDatasets?.length ?? 0)) {
+    push("duplicate-dataset", `Duplicate training dataset for ${n.id}`);
+  }
+  for (const level of n.levelsOfTheory ?? []) {
+    if (!level.theory?.trim() || level.theory.includes(",") || !validHttpsUrl(level.source) ||
+        !Array.isArray(level.datasets) || level.datasets.some((id) => !n.trainedDatasets?.includes(id))) {
+      push("invalid-theory", `Model ${n.id} has an invalid theory, source, or training dataset link`);
+    }
+  }
   if (n.githubUrl && !validHttpsUrl(n.githubUrl)) {
     push("bad-url", `Model ${n.id} githubUrl is not a valid URL: ${n.githubUrl}`);
   }

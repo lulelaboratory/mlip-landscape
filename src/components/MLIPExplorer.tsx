@@ -11,6 +11,8 @@ import {
   X,
   Zap,
   Filter,
+  List,
+  Network,
   Search,
   Copy,
   Check,
@@ -41,12 +43,13 @@ import {
   type TrainingScope,
   type EdgeConfidence,
 } from "@/data/landscape";
-import {
-  FILTERABLE_DATASET_IDS,
-  datasetDisplayName,
-  getDataset,
-} from "@/data/datasets";
+import { ExplorerFilters, MobileDialog, MobileModelList } from "@/components/MobileExplorer";
+import TrainingFilters from "@/components/TrainingFilters";
+import { datasetList, levelLabel, matchesTraining, trainingOptions, trainingSearch } from "@/data/training";
+
 import OnboardingTour from "@/components/OnboardingTour";
+
+const TRAINING = trainingOptions(INITIAL_NODES.filter((n): n is ModelNode => n.type === "node"));
 
 // Subtle curation-status pill shown in the model detail panel (next to the
 // category badge). Mirrors the table's VerificationBadge styling. Driven by
@@ -115,15 +118,8 @@ const prettyTier = (v: string) => v.replace(/_/g, " ");
 // (per the no-silent-claims rule). Driving the state, URL round-trip,
 // matching, and panel from one list keeps adding axes a one-line change.
 //
-// `mode` picks the control the panel renders, and follows the data rather
-// than taste. "bipolar" axes have both values populated (attention: 37 true /
-// 87 false, long-range: 20 / 101), so "no" is a real query and the axis needs
-// three states — yes, no, and unfiltered. "flag" axes only ever carry `true`
-// (foundation variant 6, multiple heads 3, MoE 4, uncertainty 2, denoising 0);
-// their "no" matches nothing at all, so they render as a single switch meaning
-// "only show models flagged with this". A switch must never be read as
-// asserting `false` for the models it hides — most of them are simply
-// unreviewed.
+// "bipolar" has documented yes and no values. "flag" has only positive
+// reports. Neither mode treats a missing value as evidence for "no".
 const BOOL_FILTER_AXES = [
   {
     key: "usesAttention",
@@ -161,11 +157,11 @@ const BOOL_FILTER_AXES = [
   },
   {
     key: "hasMultipleHeads",
-    mode: "flag" as const,
+    mode: "bipolar" as const,
     label: "Multiple heads",
     param: "heads",
     tooltip:
-      "Has multiple prediction heads (e.g. multi-task or multi-fidelity outputs).",
+      "Has separate prediction heads. A task input with a shared output head, as in UMA, counts as No.",
     get: (n: ModelNode) => n.hasMultipleHeads,
   },
   {
@@ -231,35 +227,6 @@ const LAYERED_SPACING_Y = 1.15;
 const LAYERED_COLUMN_GAP = 280 * LAYERED_SPACING_X;
 const LAYERED_SAME_COL_GAP = 200 * LAYERED_SPACING_Y;
 
-// Default palette tuned for general legibility. Pairs each category with a
-// Tailwind color family for the card border, background, and dark variants.
-const CATEGORY_STYLES_DEFAULT: Record<Category, string> = {
-  Equivariant:
-    "bg-red-50 border-red-500 text-red-900 hover:shadow-red-200 dark:bg-red-950/50 dark:border-red-400 dark:text-red-100 dark:hover:shadow-red-900/40",
-  Invariant:
-    "bg-blue-50 border-blue-500 text-blue-900 hover:shadow-blue-200 dark:bg-blue-950/50 dark:border-blue-400 dark:text-blue-100 dark:hover:shadow-blue-900/40",
-  Transformer:
-    "bg-green-50 border-green-600 text-green-900 hover:shadow-green-200 dark:bg-green-950/50 dark:border-green-400 dark:text-green-100 dark:hover:shadow-green-900/40",
-  Descriptor:
-    "bg-orange-50 border-orange-500 text-orange-900 hover:shadow-orange-200 dark:bg-orange-950/50 dark:border-orange-400 dark:text-orange-100 dark:hover:shadow-orange-900/40",
-};
-
-const CATEGORY_ICONS: Record<Category, LucideIcon> = {
-  Equivariant: Box,
-  Invariant: Layers,
-  Transformer: Zap,
-  Descriptor: Database,
-};
-
-// Color swatch per category for the filter/legend dot. Values intentionally
-// mirror the node card palette so the filter row doubles as a color legend.
-const CATEGORY_SWATCH_DEFAULT: Record<Category, string> = {
-  Equivariant: "bg-red-500",
-  Invariant: "bg-blue-500",
-  Transformer: "bg-green-600",
-  Descriptor: "bg-orange-500",
-};
-
 // Color buckets derived from the multi-axis tag fields. We bin by the most
 // common (equivariance, architecture, attention) combinations rather than
 // painting every distinct tuple a different colour — six buckets cover
@@ -269,6 +236,7 @@ type ColorBucket =
   | "inv-gnn"      // invariant GNN (SchNet, DimeNet, M3GNet, CHGNet)
   | "descriptor"   // descriptor + regression / NN (BPNN, GAP, ANI, ACE, MTP)
   | "learnt"       // learnt / data-augmented equivariance (Orb, MatterSim)
+  | "hosted"      // documented hosted-only release
   | "unknown";     // unverified or ambiguous tag fields
 
 const BUCKET_LABEL: Record<ColorBucket, string> = {
@@ -276,6 +244,7 @@ const BUCKET_LABEL: Record<ColorBucket, string> = {
   "inv-gnn": "Invariant GNN",
   descriptor: "Descriptor",
   learnt: "Learnt equivariance",
+  hosted: "Hosted only",
   unknown: "Unclassified",
 };
 
@@ -288,6 +257,8 @@ const BUCKET_STYLES_DEFAULT: Record<ColorBucket, string> = {
     "bg-orange-50 border-orange-500 text-orange-900 hover:shadow-orange-200 dark:bg-orange-950/50 dark:border-orange-400 dark:text-orange-100 dark:hover:shadow-orange-900/40",
   learnt:
     "bg-purple-50 border-purple-500 text-purple-900 hover:shadow-purple-200 dark:bg-purple-950/50 dark:border-purple-400 dark:text-purple-100 dark:hover:shadow-purple-900/40",
+  hosted:
+    "bg-zinc-200 border-zinc-600 text-zinc-900 hover:shadow-zinc-300 dark:bg-zinc-800 dark:border-zinc-300 dark:text-zinc-50 dark:hover:shadow-zinc-900/40",
   unknown:
     "bg-slate-50 border-slate-400 text-slate-700 hover:shadow-slate-200 dark:bg-slate-800/50 dark:border-slate-500 dark:text-slate-200 dark:hover:shadow-slate-900/40",
 };
@@ -297,6 +268,7 @@ const BUCKET_SWATCH_DEFAULT: Record<ColorBucket, string> = {
   "inv-gnn": "bg-blue-500",
   descriptor: "bg-orange-500",
   learnt: "bg-purple-500",
+  hosted: "bg-zinc-600 dark:bg-zinc-300",
   unknown: "bg-slate-400",
 };
 
@@ -305,6 +277,7 @@ const BUCKET_ICONS: Record<ColorBucket, LucideIcon> = {
   "inv-gnn": Layers,
   descriptor: Database,
   learnt: Sparkles,
+  hosted: ExternalLink,
   unknown: HelpCircle,
 };
 
@@ -315,6 +288,7 @@ const BUCKET_ICONS: Record<ColorBucket, LucideIcon> = {
 // taxonomic split. Models with insufficient tag data fall through to
 // "unknown".
 function colorBucketOf(node: ModelNode): ColorBucket {
+  if (node.hostedUrl) return "hosted";
   if (node.equivariance === "learnt") return "learnt";
   if (node.architecture === "descriptor") return "descriptor";
   if (node.equivariance === "constrained") return "eq-gnn";
@@ -332,6 +306,7 @@ const CATEGORY_FILTERS: readonly FilterType[] = [
   "Invariant",
   "Transformer",
   "Descriptor",
+  "Undisclosed",
 ] as const;
 
 const isCategoryFilter = (value: string | null): value is FilterType =>
@@ -343,8 +318,6 @@ type LayoutMode = "layered" | "force" | "timeline";
 const LAYOUT_STORAGE_KEY = "mliphub.layout";
 const EDGE_LABELS_STORAGE_KEY = "mliphub.edgeLabels";
 const SHOW_CONNECTIONS_STORAGE_KEY = "mliphub.showConnections";
-const UNVERIFIED_EDGES_STORAGE_KEY = "mliphub.unverifiedEdges";
-
 // Human-readable wording for each edge trust tier, used by tooltips and the
 // connection detail panel so unverified links are always clearly marked.
 const EDGE_CONFIDENCE_LABELS: Record<EdgeConfidence, string> = {
@@ -478,6 +451,7 @@ function computeForcePositions(
     "Transformer",
     "Invariant",
     "Descriptor",
+    "Undisclosed",
   ];
   // Category cluster centres — chosen so the four families fan out into
   // distinct regions instead of overlapping at the origin.
@@ -486,6 +460,7 @@ function computeForcePositions(
     Transformer: { x: 1100, y: -700 },
     Invariant: { x: -1100, y: 700 },
     Descriptor: { x: 1100, y: 700 },
+    Undisclosed: { x: 0, y: 0 },
   };
 
   const byCategory = new Map<Category, ModelNode[]>();
@@ -730,12 +705,13 @@ function computeTimelinePositions(
   // Lane order: top → bottom. Equivariant first (the dominant family) so
   // the lineage chain reads naturally from top-left. Descriptors at the
   // bottom mirror the layered view.
-  const lanes: Category[] = ["Equivariant", "Transformer", "Invariant", "Descriptor"];
+  const lanes: Category[] = ["Equivariant", "Transformer", "Invariant", "Descriptor", "Undisclosed"];
   const laneIndex: Record<Category, number> = {
     Equivariant: 0,
     Transformer: 1,
     Invariant: 2,
     Descriptor: 3,
+    Undisclosed: 4,
   };
 
   // A year is split into months only when it is crowded enough that one lane
@@ -1240,7 +1216,7 @@ function computeCompactLayeredLayout(
       topBandBoundary = (sub0Y + sub1Y) / 2;
       zoneGapTop = bandMaxY;
     }
-    if (bandIdx === sortedBands.length - 1 && bandIdx > 0) {
+    if (bandIdx === 1) {
       zoneGapBot = cursorY;
     }
 
@@ -1289,11 +1265,13 @@ export default function MLIPExplorer() {
       equivariance: Set<Equivariance>;
       architecture: Set<Architecture>;
       trainedDatasets: Set<string>;
+      theories: Set<string>;
     } & Record<BoolAxisKey, Set<"yes" | "no">>
   >({
     equivariance: new Set(),
     architecture: new Set(),
     trainedDatasets: new Set(),
+    theories: new Set(),
     usesAttention: new Set(),
     longRange: new Set(),
     hasFoundationVariant: new Set(),
@@ -1313,7 +1291,8 @@ export default function MLIPExplorer() {
   const [baseScale, setBaseScale] = useState(0.8);
   const [userScale, setUserScale] = useState(1);
   const [userPan, setUserPan] = useState({ x: 0, y: 0 });
-  const [filterOpen, setFilterOpen] = useState(true);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [mobileMap, setMobileMap] = useState(false);
   const [fontScale, setFontScale] = useState<number>(DEFAULT_FONT_SCALE);
   const [citationCopied, setCitationCopied] = useState(false);
   const [shareLinkCopied, setShareLinkCopied] = useState(false);
@@ -1325,12 +1304,10 @@ export default function MLIPExplorer() {
   // follows the layout. An explicit choice is remembered and always wins.
   const [connectionsPref, setConnectionsPref] = useState<boolean | null>(null);
   const showConnections = connectionsPref ?? layout === "timeline";
-  const [showUnverifiedEdges, setShowUnverifiedEdges] = useState(false);
+
   const [hoveredEdgeIdx, setHoveredEdgeIdx] = useState<number | null>(null);
   const [forceOverrides, setForceOverrides] = useState<Record<string, Vec2>>({});
   const [viewCitationCopied, setViewCitationCopied] = useState(false);
-  const CATEGORY_STYLES = CATEGORY_STYLES_DEFAULT;
-  const CATEGORY_SWATCH = CATEGORY_SWATCH_DEFAULT;
   const BUCKET_STYLES = BUCKET_STYLES_DEFAULT;
   const BUCKET_SWATCH = BUCKET_SWATCH_DEFAULT;
 
@@ -1391,14 +1368,16 @@ export default function MLIPExplorer() {
   }, []);
 
   const deviceType: DeviceType = useMemo(() => {
-    if (viewport.width < 640) return "mobile";
+    if (viewport.width < 768) return "mobile";
     if (viewport.width < 1024) return "tablet";
     return "desktop";
   }, [viewport.width]);
 
+  const mobile = deviceType === "mobile";
+  const browsing = mobile && !mobileMap;
   useEffect(() => {
-    setFilterOpen(deviceType !== "mobile");
-  }, [deviceType]);
+    if (!mobile) setFilterOpen(false);
+  }, [mobile]);
 
   // Load persisted font preference after mount to avoid SSR hydration mismatch.
   useEffect(() => {
@@ -1417,6 +1396,7 @@ export default function MLIPExplorer() {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     const urlLayout = params.get("layout");
+    setMobileMap(params.get("view") === "map" || (!params.has("view") && isLayoutMode(urlLayout)));
     const stored = window.localStorage.getItem(LAYOUT_STORAGE_KEY);
     if (isLayoutMode(urlLayout)) {
       setLayout(urlLayout);
@@ -1429,9 +1409,6 @@ export default function MLIPExplorer() {
     const connections = window.localStorage.getItem(SHOW_CONNECTIONS_STORAGE_KEY);
     if (connections === "on") setConnectionsPref(true);
     if (connections === "off") setConnectionsPref(false);
-    const unverified = window.localStorage.getItem(UNVERIFIED_EDGES_STORAGE_KEY);
-    if (unverified === "on") setShowUnverifiedEdges(true);
-    if (unverified === "off") setShowUnverifiedEdges(false);
     try {
       const raw = window.localStorage.getItem(FORCE_OVERRIDES_STORAGE_KEY);
       if (raw) {
@@ -1461,13 +1438,6 @@ export default function MLIPExplorer() {
     setConnectionsPref(next);
     if (typeof window !== "undefined") {
       window.localStorage.setItem(SHOW_CONNECTIONS_STORAGE_KEY, next ? "on" : "off");
-    }
-  };
-
-  const updateShowUnverifiedEdges = (next: boolean) => {
-    setShowUnverifiedEdges(next);
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(UNVERIFIED_EDGES_STORAGE_KEY, next ? "on" : "off");
     }
   };
 
@@ -1526,8 +1496,9 @@ export default function MLIPExplorer() {
     const eqParam = params.get("eq");
     const archParam = params.get("arch");
     const datasetParam = params.get("dataset");
+    const theoryParam = params.get("theory");
     const boolParams = BOOL_FILTER_AXES.map((a) => params.get(a.param));
-    if (eqParam || archParam || datasetParam || boolParams.some(Boolean)) {
+    if (eqParam || archParam || datasetParam || theoryParam || boolParams.some(Boolean)) {
       const splitToSet = <T extends string>(s: string | null, allowed: readonly T[]): Set<T> => {
         if (!s) return new Set<T>();
         const allowedSet = new Set(allowed as readonly string[]);
@@ -1538,7 +1509,8 @@ export default function MLIPExplorer() {
       const next = {
         equivariance: splitToSet<Equivariance>(eqParam, EQUIVARIANCE_VALUES),
         architecture: splitToSet<Architecture>(archParam, ARCHITECTURE_VALUES),
-        trainedDatasets: splitToSet<string>(datasetParam, FILTERABLE_DATASET_IDS),
+        trainedDatasets: splitToSet<string>(datasetParam, TRAINING.datasets),
+        theories: splitToSet<string>(theoryParam, TRAINING.theories),
         usesAttention: new Set<"yes" | "no">(),
         longRange: new Set<"yes" | "no">(),
         hasFoundationVariant: new Set<"yes" | "no">(),
@@ -1563,7 +1535,7 @@ export default function MLIPExplorer() {
   // history with every keystroke.
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (!urlInitialized.current) return;
+    if (!urlInitialized.current || !viewportReady) return;
     const params = new URLSearchParams(window.location.search);
     if (filter && filter !== "All") params.set("category", filter);
     else params.delete("category");
@@ -1572,7 +1544,9 @@ export default function MLIPExplorer() {
     else params.delete("q");
     if (selectedNode) params.set("model", selectedNode.id);
     else params.delete("model");
-    if (layout !== "layered") params.set("layout", layout);
+    if (mobile) params.set("view", mobileMap ? "map" : "list");
+    else params.delete("view");
+    if (layout !== "layered" || (mobile && mobileMap)) params.set("layout", layout);
     else params.delete("layout");
     // Multi-axis tag filters round-trip as comma-separated lists.
     const setOrDelete = (key: string, set: Set<string>) => {
@@ -1582,13 +1556,14 @@ export default function MLIPExplorer() {
     setOrDelete("eq", tagFilters.equivariance as Set<string>);
     setOrDelete("arch", tagFilters.architecture as Set<string>);
     setOrDelete("dataset", tagFilters.trainedDatasets);
+    setOrDelete("theory", tagFilters.theories);
     for (const a of BOOL_FILTER_AXES) {
       setOrDelete(a.param, tagFilters[a.key] as Set<string>);
     }
     const next = params.toString();
     const url = `${window.location.pathname}${next ? `?${next}` : ""}${window.location.hash}`;
     window.history.replaceState(null, "", url);
-  }, [filter, query, selectedNode, layout, tagFilters]);
+  }, [filter, query, selectedNode, layout, tagFilters, viewportReady, mobile, mobileMap]);
 
   // Escape closes the detail panel.
   useEffect(() => {
@@ -1638,7 +1613,7 @@ export default function MLIPExplorer() {
     positions: Record<string, Vec2>;
   } | null>(null);
   useEffect(() => {
-    if (layout !== "force") return;
+    if (browsing || layout !== "force") return;
     const cached = forceCacheRef.current;
     if (cached && cached.nodes === nodes && cached.edges === edges) {
       setForcePositions(cached.positions);
@@ -1653,7 +1628,7 @@ export default function MLIPExplorer() {
       setForcePositions(positions);
     }, 30);
     return () => window.clearTimeout(handle);
-  }, [layout, nodes, edges]);
+  }, [layout, nodes, edges, browsing]);
 
   // The canvas contents mount client-side only, once the real viewport is
   // known (and, in force layout, once positions exist). Server-rendering them
@@ -1837,9 +1812,13 @@ export default function MLIPExplorer() {
   // auto-pan effect below shifts the view when the sidebar opens. Subtracting
   // the sidebar width up front used to leave the graph crammed into a narrow
   // left band with empty space to its right.
-  const availableWidth = Math.max(viewport.width - 32, 320);
+  const availableWidth = mobile ? viewport.width : Math.max(viewport.width - 32, 320);
   const availableWidthWithSidebar = Math.max(viewport.width - sidebarSpace - 32, 320);
-  const availableHeight = Math.max(viewport.height - HEADER_HEIGHT, 320);
+  // On phones the navigation (56px) and search / view controls (112px)
+  // occupy their own rows above the map.
+  const availableHeight = mobile
+    ? Math.max(1, viewport.height - 56 - 112)
+    : Math.max(viewport.height - HEADER_HEIGHT, 320);
 
   // The vertical timeline is deliberately taller than any screen — it is a
   // scrolling feed, not a diagram to take in at once. Fitting its height would
@@ -1847,7 +1826,9 @@ export default function MLIPExplorer() {
   const fitsWidthOnly = layout === "timeline" && timelineLayout.orientation === "vertical";
 
   useEffect(() => {
-    const widthScale = availableWidth / (graphWidth + CANVAS_PADDING * 2);
+    // The vertical timeline already has a 16px left inset. On a phone,
+    // reserve the matching right inset instead of two desktop gutters.
+    const widthScale = availableWidth / (graphWidth + (fitsWidthOnly ? TIMELINE_VERTICAL_LEFT : CANVAS_PADDING * 2));
     const heightScale = availableHeight / (graphHeight + CANVAS_PADDING * 2);
     const fitScale = fitsWidthOnly ? widthScale : Math.min(widthScale, heightScale);
     const nextBase = Math.max(MIN_BASE_SCALE, Math.min(MAX_BASE_SCALE, fitScale));
@@ -1866,12 +1847,14 @@ export default function MLIPExplorer() {
     const graphPixelWidth = paddedWidth * baseScale;
     const graphPixelHeight = paddedHeight * baseScale;
 
-    const centerX = (availableWidth - graphPixelWidth) / 2 - bounds.minX * baseScale + CANVAS_PADDING * baseScale;
+    const centerX = fitsWidthOnly
+      ? (availableWidth - (graphWidth + TIMELINE_VERTICAL_LEFT) * baseScale) / 2
+      : (availableWidth - graphPixelWidth) / 2 - bounds.minX * baseScale + CANVAS_PADDING * baseScale;
     // Vertical timeline: pin to the top so the page opens on the newest
     // models. Centring a graph taller than the viewport would drop the reader
     // somewhere in the middle of the catalogue's history.
     const centerY = fitsWidthOnly
-      ? -bounds.minY * baseScale + CANVAS_PADDING * baseScale
+      ? -bounds.minY * baseScale
       : (availableHeight - graphPixelHeight) / 2 - bounds.minY * baseScale + CANVAS_PADDING * baseScale;
 
     return { x: centerX, y: centerY };
@@ -2171,7 +2154,7 @@ export default function MLIPExplorer() {
         window.clearTimeout(wheelIdleTimerRef.current);
       }
     };
-  }, []);
+  }, [browsing]);
 
   // Filter + layering. Nodes that don't match the current category filter or
   // the free-text search query are dimmed rather than removed so the overall
@@ -2192,6 +2175,7 @@ export default function MLIPExplorer() {
         ...(n.properties ?? []),
         ...(n.coverage ?? []),
         ...(n.useCases ?? []),
+        ...trainingSearch(n),
       ]
         .join(" • ")
         .toLowerCase();
@@ -2216,14 +2200,7 @@ export default function MLIPExplorer() {
         if (val !== true && val !== false) return false;
         if (!set.has(val ? "yes" : "no")) return false;
       }
-      if (tagFilters.trainedDatasets.size > 0) {
-        // Uses only the normalized `trainedDatasets`; models not yet normalized
-        // (absent) are excluded rather than inferred from `trainingData`.
-        const ds = n.trainedDatasets;
-        if (!ds || !ds.some((id) => tagFilters.trainedDatasets.has(id)))
-          return false;
-      }
-      return true;
+      return matchesTraining(n, tagFilters.trainedDatasets, tagFilters.theories);
     };
 
     const items = positionedModels.map((n) => {
@@ -2236,6 +2213,11 @@ export default function MLIPExplorer() {
 
     return { groups: fittedGroups, items };
   }, [fittedGroups, positionedModels, filter, query, tagFilters]);
+
+  const matches = useMemo(() => mobile
+    ? processedNodes.items.filter((node) => !node.dimmed).sort((a, b) =>
+        b.year - a.year || (timelineMonth(b) ?? 0) - (timelineMonth(a) ?? 0) || a.label.localeCompare(b.label))
+    : [], [mobile, processedNodes]);
 
   // Orthogonal edge router. Returns an SVG path string that:
   // - exits the source card from the side nearest the target
@@ -2449,15 +2431,11 @@ export default function MLIPExplorer() {
     return `${head}${body}${note}`;
   };
 
-  // Phase 5 graph cleanup — which edges are drawn at all:
-  // - the clicked (selected) edge always stays visible;
-  // - selecting a model reveals only that model's own connections ("relevant
-  //   edges only"), any confidence, with unverified ones visually marked;
-  // - otherwise nothing is drawn unless "Show connections" is on, and that
-  //   global view includes only VERIFIED edges unless the explicit
-  //   "Include unverified edges" toggle is also enabled.
+  // The catalogue contains only source-backed links. Selecting a model
+  // isolates its incident links even if the global overlay is off.
   const visibleEdgeIdx = useMemo(() => {
     const visible = new Set<number>();
+    if (browsing) return visible;
     edges.forEach((edge, idx) => {
       const isSelectedEdge =
         selectedEdge?.from === edge.from && selectedEdge?.to === edge.to;
@@ -2471,16 +2449,10 @@ export default function MLIPExplorer() {
         }
         return;
       }
-      if (!showConnections) return;
-      if (
-        effectiveEdgeConfidence(edge) === "verified" ||
-        showUnverifiedEdges
-      ) {
-        visible.add(idx);
-      }
+      if (showConnections) visible.add(idx);
     });
     return visible;
-  }, [edges, selectedEdge, selectedNode, showConnections, showUnverifiedEdges]);
+  }, [edges, selectedEdge, selectedNode, showConnections, browsing]);
 
   // Resolve an edge's SVG path and label anchor for the active layout. Shared
   // by the renderer and the label de-overlap pass below so both agree on
@@ -2982,11 +2954,8 @@ export default function MLIPExplorer() {
   // also cite the original model paper via paperUrl.
   const buildCitation = (node: ModelNode) => {
     const citeKey = `mliphub_${node.id}`;
-    const howpublished = node.paperUrl
-      ? `\\url{${node.paperUrl}}`
-      : node.githubUrl
-        ? `\\url{${node.githubUrl}}`
-        : "\\url{https://www.mliphub.com}";
+    const url = node.paperUrl ?? node.hostedUrl ?? node.githubUrl ?? "https://www.mliphub.com";
+    const howpublished = `\\url{${url}}`;
     return `@misc{${citeKey},
   title        = {{${node.label}}},
   author       = {${node.author}},
@@ -3038,6 +3007,8 @@ export default function MLIPExplorer() {
       parts.push(`architecture=${Array.from(tagFilters.architecture).sort().join(",")}`);
     if (tagFilters.trainedDatasets.size)
       parts.push(`dataset=${Array.from(tagFilters.trainedDatasets).sort().join(",")}`);
+    if (tagFilters.theories.size)
+      parts.push(`theory=${Array.from(tagFilters.theories).sort().join(",")}`);
     for (const a of BOOL_FILTER_AXES) {
       const set = tagFilters[a.key];
       if (set.size)
@@ -3140,7 +3111,7 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
           <button
             onClick={closeDetails}
             aria-label="Close connection details"
-            className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 transition w-8 h-8 flex items-center justify-center rounded-full hover:bg-slate-200 dark:hover:bg-slate-800"
+            className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 transition w-8 h-8 hidden md:flex items-center justify-center rounded-full hover:bg-slate-200 dark:hover:bg-slate-800"
           >
             <X size={20} />
           </button>
@@ -3265,6 +3236,8 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
   const renderDetailContent = (compact = false) => {
     if (!selectedNode) return null;
 
+    const related = mobile ? edges.filter((edge) =>
+      edge.from === selectedNode.id || edge.to === selectedNode.id) : [];
     const titleClass = compact
       ? "text-[1.25em] md:text-[1.5em] font-bold text-slate-900 dark:text-slate-100 leading-snug"
       : "text-[1.5em] md:text-[1.875em] font-bold text-slate-900 dark:text-slate-100 leading-tight";
@@ -3300,7 +3273,7 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
           <button
             onClick={() => setSelectedNode(null)}
             aria-label="Close details panel"
-            className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 transition w-8 h-8 flex items-center justify-center rounded-full hover:bg-slate-200 dark:hover:bg-slate-800"
+            className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 transition w-8 h-8 hidden md:flex items-center justify-center rounded-full hover:bg-slate-200 dark:hover:bg-slate-800"
           >
             <X size={20} />
           </button>
@@ -3321,6 +3294,62 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
 
         <div className={`${bodyText} text-slate-600 dark:text-slate-300 leading-relaxed bg-slate-50 dark:bg-slate-800/60 p-4 rounded-lg border border-slate-100 dark:border-slate-700`}>
           {selectedNode.desc}
+        </div>
+
+        {related.length > 0 && (
+          <details className="rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-sm">
+            <summary className="cursor-pointer py-3.5 font-semibold">Connections ({related.length})</summary>
+            {related.map((edge) => (
+              <button key={`${edge.from}-${edge.to}`} type="button" onClick={() => handleEdgeClick(edge)}
+                className="block w-full border-t border-slate-200 dark:border-slate-700 py-3 text-left text-blue-700 dark:text-blue-300">
+                {formatEdgeTooltip(edge)}
+              </button>
+            ))}
+          </details>
+        )}
+
+        <div className="space-y-3 text-sm text-slate-700 dark:text-slate-200">
+          <div>
+            <h3 className="font-semibold mb-1">Training data</h3>
+            {selectedNode.entityType === "architecture" && (
+              <p className="text-xs mb-1">Examples from published fits using this architecture.</p>
+            )}
+            <p>{datasetList(selectedNode)}</p>
+            {selectedNode.trainedDatasets?.length && selectedNode.trainingData?.length &&
+              datasetList(selectedNode) !== selectedNode.trainingData.join(", ") ? (
+              <details className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                <summary className="cursor-pointer">Training notes</summary>
+                {selectedNode.trainingData.join(" · ")}
+              </details>
+            ) : null}
+          </div>
+          <div>
+            <h3 className="font-semibold mb-1">Level of theory</h3>
+            {selectedNode.levelsOfTheory?.length ? (
+              <ul className="space-y-2">
+                {selectedNode.levelsOfTheory.map((level, index) => (
+                  <li key={index}>
+                    <a href={level.source} target="_blank" rel="noreferrer"
+                      className="text-blue-700 dark:text-blue-300 hover:underline">
+                      {levelLabel(level)} <ExternalLink size={12} className="inline" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-slate-500 dark:text-slate-400">
+                {selectedNode.entityType === "architecture" ? "Depends on the trained model" : "Not yet documented"}
+              </p>
+            )}
+          </div>
+          {!!selectedNode.levelsOfTheory?.length && (
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Training records link to their sources and await curator review.
+            </p>
+          )}
+          {selectedNode.hostedUrl && (
+            <p className="font-medium">Hosted access only · No public weights listed</p>
+          )}
         </div>
 
         {/*
@@ -3403,25 +3432,28 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
 
         <div className="space-y-2">
           <a
-            href={selectedNode.githubUrl ?? searchUrl}
+            href={selectedNode.hostedUrl ?? selectedNode.githubUrl ?? searchUrl}
             target="_blank"
             rel="noreferrer"
             className="flex items-center justify-center gap-2 w-full bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 py-3 rounded-xl font-semibold transition shadow-lg shadow-slate-200 dark:shadow-slate-950/60 active:scale-95"
           >
-            <Github size={18} /> View Code / GitHub
+            {selectedNode.hostedUrl ? (
+              <><ExternalLink size={18} /> View hosted model</>
+            ) : selectedNode.githubUrl ? (
+              <><Github size={18} /> View code or weights</>
+            ) : (
+              <><Search size={18} /> Search for code</>
+            )}
           </a>
 
-          <a
-            href={
-              selectedNode.paperUrl ??
-              `https://scholar.google.com/scholar?q=${encodeURIComponent(selectedNode.label)}`
-            }
+          {selectedNode.paperUrl && <a
+            href={selectedNode.paperUrl}
             target="_blank"
             rel="noreferrer"
             className="flex items-center justify-center gap-2 w-full text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 text-[0.75em] font-semibold hover:underline"
           >
-            Read Technical Paper <ExternalLink size={10} />
-          </a>
+            Read technical paper <ExternalLink size={10} />
+          </a>}
 
           <a
             href={searchUrl}
@@ -3497,15 +3529,98 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
     );
   };
 
+  const tagCount = Object.values(tagFilters).reduce((sum, values) => sum + values.size, 0);
+  const filterCount = tagCount + Number(filter !== "All");
+  const clearTags = () => setTagFilters({
+    equivariance: new Set(),
+    architecture: new Set(),
+    trainedDatasets: new Set(),
+    theories: new Set(),
+    usesAttention: new Set(),
+    longRange: new Set(),
+    hasFoundationVariant: new Set(),
+    hasDenoisingPretraining: new Set(),
+    hasMultipleHeads: new Set(),
+    hasMultipleExperts: new Set(),
+    hasUncertaintyEstimates: new Set(),
+  });
+  const clearFilters = () => {
+    clearTags();
+    setFilter("All");
+  };
+  const clearAll = () => {
+    clearFilters();
+    setQuery("");
+  };
+  const trainingFilters = (
+    <TrainingFilters
+      options={TRAINING}
+      trainedDatasets={tagFilters.trainedDatasets}
+      theories={tagFilters.theories}
+      onToggle={(axis, id) =>
+        setTagFilters((prev) => {
+          const next = new Set(prev[axis]);
+          if (next.has(id)) next.delete(id);
+          else next.add(id);
+          return { ...prev, [axis]: next };
+        })
+      }
+    />
+  );
+
   return (
     <div
       className="w-full h-full flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans overflow-hidden"
     >
-      <div className="flex-1 relative flex overflow-hidden">
-        <p id="mliphub-node-help" className="sr-only">
+      {mobile && (
+        <div className="shrink-0 border-b border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex gap-2">
+            <label className="relative min-w-0 flex-1">
+              <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden />
+              <input type="search" aria-label="Search models, datasets or theory" placeholder="Search models…"
+                value={query} onChange={(event) => setQuery(event.target.value)}
+                className="h-11 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-2 text-base dark:border-slate-700 dark:bg-slate-800" />
+            </label>
+            <button type="button" onClick={() => setFilterOpen(true)} aria-haspopup="dialog"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white">
+              <Filter size={15} aria-hidden /> Filters{filterCount > 0 && ` (${filterCount})`}
+            </button>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-1 text-sm">
+            <div role="group" aria-label="Explore view" className="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800">
+              {[{ label: "List", Icon: List, map: false }, { label: "Map", Icon: Network, map: true }].map(({ label, Icon, map }) => (
+                <button key={label} type="button" aria-pressed={mobileMap === map} onClick={() => setMobileMap(map)}
+                  className={`flex min-h-11 items-center gap-1.5 rounded-lg border px-3 font-medium ${mobileMap === map
+                    ? "bg-white border-slate-200 text-blue-700 shadow-sm dark:bg-slate-700 dark:border-slate-600 dark:text-blue-200"
+                    : "border-transparent text-slate-600 dark:text-slate-300"}`}>
+                  <Icon size={16} aria-hidden /> {label}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <span role="status" className="text-slate-500 dark:text-slate-400">{matches.length} {matches.length === 1 ? "model" : "models"}</span>
+              {(query || filterCount > 0) && (
+                <button type="button" onClick={clearAll} className="min-h-11 font-semibold text-blue-700 dark:text-blue-300">Clear</button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+      <div className="min-h-0 flex-1 relative flex flex-col overflow-hidden">
+        <p id="mliphub-node-help" hidden={browsing} className="sr-only">
           Use Tab to enter the model graph, arrow keys to move between models, Enter or Space to open details, and Escape to close them.
         </p>
-        {/* MAIN CANVAS */}
+        {browsing ? (
+          <MobileModelList
+            models={matches}
+            appearance={(model) => {
+              const bucket = colorBucketOf(model);
+              return { swatch: BUCKET_SWATCH[bucket], label: BUCKET_LABEL[bucket] };
+            }}
+            onSelect={handleNodeClick}
+            onReset={clearAll}
+          />
+        ) : (
         <div
           className="flex-1 relative bg-slate-100 dark:bg-slate-900 cursor-grab active:cursor-grabbing touch-none"
           ref={canvasRef}
@@ -3738,7 +3853,7 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                   style={{ left: node.x, top: node.y }}
                   aria-pressed={isSelected}
                   aria-describedby="mliphub-node-help"
-                  aria-label={`${node.label}, ${node.category} model from ${node.year} by ${node.author}. Press Enter to view details, arrow keys to move between models.${isDraggable ? " In force-directed layout you can also drag this card." : ""}`}
+                  aria-label={`${node.label}, ${node.hostedUrl ? "hosted only, " : ""}${node.category} model from ${node.year} by ${node.author}. Press Enter to view details, arrow keys to move between models.${isDraggable ? " In force-directed layout you can also drag this card." : ""}`}
                   itemScope
                   itemType="https://schema.org/SoftwareSourceCode"
                   data-model-id={node.id}
@@ -3781,10 +3896,10 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                   {node.githubUrl && (
                     <meta itemProp="codeRepository" content={node.githubUrl} />
                   )}
-                  {(node.paperUrl || node.githubUrl) && (
+                  {(node.paperUrl || node.hostedUrl || node.githubUrl) && (
                     <meta
                       itemProp="url"
-                      content={node.paperUrl ?? node.githubUrl ?? ""}
+                      content={node.paperUrl ?? node.hostedUrl ?? node.githubUrl ?? ""}
                     />
                   )}
                   {node.license && (
@@ -3800,44 +3915,11 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
           )}
         </div>
 
-        {/* FILTER + ZOOM CONTROL */}
-        <div
-          className={`z-20 ${
-            deviceType === "mobile"
-              ? "absolute left-0 right-0 top-2 flex justify-center"
-              : "absolute top-4 left-4"
-          }`}
-        >
-          <div
-            className={`${
-              deviceType === "mobile"
-                ? "w-[92vw]"
-                : "w-64 sm:w-72 lg:w-80"
-            }`}
-          >
-            {deviceType === "mobile" && (
-              <button
-                onClick={() => setFilterOpen((open) => !open)}
-                className="w-full mb-2 flex items-center justify-between rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-[0.875em] font-semibold text-slate-700 dark:text-slate-200 shadow-sm"
-              >
-                <span className="flex items-center gap-2">
-                  <Filter size={14} /> Filters
-                </span>
-                <span className="text-[0.75em] text-slate-500 dark:text-slate-400">{filterOpen ? "Hide" : "Show"}</span>
-              </button>
-            )}
+        )}
 
-            {(filterOpen || deviceType !== "mobile") && (
-              <div
-                // Cap the panel height to the visible canvas (header is
-                // ~112 px and we want a small breathing margin top + bottom)
-                // and scroll its contents when sections like Layout, Color
-                // palette, and the zoom + font controls would otherwise run
-                // off the bottom of short laptop viewports. The dvh fallback
-                // keeps the panel inside the visible region on mobile when
-                // the URL bar shows / hides.
-                className="bg-white/90 dark:bg-slate-900/85 backdrop-blur p-3 rounded-xl shadow-xl dark:shadow-slate-950/50 border border-slate-200 dark:border-slate-800 max-h-[calc(100vh-8rem)] supports-[height:100dvh]:max-h-[calc(100dvh-8rem)] overflow-y-auto overscroll-contain"
-              >
+        {(!mobile || filterOpen) && (
+          <ExplorerFilters mobile={mobile} count={matches.length} onClear={clearFilters} onClose={() => setFilterOpen(false)}>
+              {mobile ? trainingFilters : (
                 <label className="block mb-3">
                   <span className="sr-only">Search models</span>
                   <span className="relative block">
@@ -3855,7 +3937,7 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                         window.setTimeout(() => setSearchFocused(false), 120)
                       }
                       placeholder="Search by model, organisation, tag, or year…"
-                      aria-label="Search models by name, author, year, tag, license, framework, or domain"
+                      aria-label="Search models by name, author, year, tag, license, framework, domain, training dataset, or theory"
                       autoComplete="off"
                       className="w-full pl-7 pr-7 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[0.8125em] text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-300 dark:focus:ring-blue-700"
                     />
@@ -3911,9 +3993,12 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                     )}
                   </span>
                 </label>
+              )}
+              {!browsing && (
+                <>
                 <div className="border-t border-slate-100 dark:border-slate-800 mt-3 pt-3">
                   <div
-                    className="text-[0.6875em] md:text-[0.625em] font-bold mb-2 text-slate-400 dark:text-slate-500 uppercase tracking-widest"
+                    className="text-xs md:text-[0.625em] font-bold mb-2 text-slate-500 dark:text-slate-400 uppercase tracking-widest"
                     id="mliphub-layout-label"
                   >
                     Layout
@@ -3929,7 +4014,7 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                       aria-checked={layout === "layered"}
                       onClick={() => updateLayout("layered")}
                       title="Curated, hand-tuned arrangement (default — the version cited in the paper)."
-                      className={`px-2 py-1.5 rounded-lg text-[0.75em] md:text-[0.6875em] font-semibold border transition ${
+                      className={`px-2 py-1.5 rounded-lg min-h-11 md:min-h-0 text-sm md:text-[0.6875em] font-semibold border transition ${
                         layout === "layered"
                           ? "bg-slate-100 text-slate-900 border-slate-300 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-600"
                           : "border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800/60"
@@ -3943,7 +4028,7 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                       aria-checked={layout === "force"}
                       onClick={() => updateLayout("force")}
                       title="Experimental: deterministic force-directed simulation. The curated layered view remains the default."
-                      className={`relative px-2 py-1.5 rounded-lg text-[0.75em] md:text-[0.6875em] font-semibold border transition ${
+                      className={`relative px-2 py-1.5 rounded-lg min-h-11 md:min-h-0 text-sm md:text-[0.6875em] font-semibold border transition ${
                         layout === "force"
                           ? "bg-slate-100 text-slate-900 border-slate-300 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-600"
                           : "border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800/60"
@@ -3963,7 +4048,7 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                       aria-checked={layout === "timeline"}
                       onClick={() => updateLayout("timeline")}
                       title="Tree of Life view: cards arranged left-to-right by release year with month ticks."
-                      className={`relative px-2 py-1.5 rounded-lg text-[0.75em] md:text-[0.6875em] font-semibold border transition ${
+                      className={`relative px-2 py-1.5 rounded-lg min-h-11 md:min-h-0 text-sm md:text-[0.6875em] font-semibold border transition ${
                         layout === "timeline"
                           ? "bg-slate-100 text-slate-900 border-slate-300 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-600"
                           : "border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800/60"
@@ -4024,7 +4109,7 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                   )}
                 </div>
                 <div className="border-t border-slate-100 dark:border-slate-800 mt-3 pt-3">
-                  <div className="text-[0.6875em] md:text-[0.625em] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-1.5">
+                  <div className="text-xs md:text-[0.625em] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5">
                     View
                   </div>
                   {[
@@ -4039,13 +4124,6 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                     // drawn, so they stay folded away until then.
                     ...(showConnections
                       ? [
-                          {
-                            key: "unverified",
-                            label: "Include unverified edges",
-                            on: showUnverifiedEdges,
-                            set: updateShowUnverifiedEdges,
-                            hint: "Also draw probable / speculative links (faded and dashed).",
-                          },
                           {
                             key: "edgeLabels",
                             label: "Show edge labels",
@@ -4064,9 +4142,9 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                       aria-label={row.label}
                       title={row.hint}
                       onClick={() => row.set(!row.on)}
-                      className="flex w-full items-center justify-between gap-2 py-1.5 text-left"
+                      className="flex min-h-11 md:min-h-0 w-full items-center justify-between gap-2 py-1.5 text-left"
                     >
-                      <span className="text-[0.6875em] font-medium text-slate-600 dark:text-slate-300 truncate">
+                      <span className="text-sm md:text-[0.6875em] font-medium text-slate-600 dark:text-slate-300 truncate">
                         {row.label}
                       </span>
                       <span
@@ -4087,42 +4165,23 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                       </span>
                     </button>
                   ))}
-                  <p className="text-[0.625em] mt-1 text-slate-400 dark:text-slate-500 leading-snug">
-                    Connections default to on in the timeline, where the lineage
-                    is the whole point, and off in the other layouts. Only
-                    source-verified links are drawn unless you include the
-                    unverified ones. Selecting a model always reveals its own.
+                  <p className="text-xs md:text-[0.625em] mt-1 text-slate-500 dark:text-slate-400 leading-snug">
+                    Connections are on by default in the timeline. Select a model
+                    to see its documented connections, or a link to read its source.
                   </p>
                 </div>
 
+                </>
+              )}
                 <div className="border-t border-slate-100 dark:border-slate-800 mt-3 pt-3">
                   <div className="flex items-center justify-between mb-2">
-                    <div className="text-[0.6875em] md:text-[0.625em] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest">
+                    <div className="text-xs md:text-[0.625em] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">
                       Filter tags
                     </div>
-                    {(tagFilters.equivariance.size +
-                      tagFilters.architecture.size +
-                      tagFilters.trainedDatasets.size +
-                      BOOL_FILTER_AXES.reduce(
-                        (acc, a) => acc + tagFilters[a.key].size,
-                        0,
-                      )) > 0 && (
+                    {!mobile && tagCount > 0 && (
                       <button
                         type="button"
-                        onClick={() =>
-                          setTagFilters({
-                            equivariance: new Set(),
-                            architecture: new Set(),
-                            trainedDatasets: new Set(),
-                            usesAttention: new Set(),
-                            longRange: new Set(),
-                            hasFoundationVariant: new Set(),
-                            hasDenoisingPretraining: new Set(),
-                            hasMultipleHeads: new Set(),
-                            hasMultipleExperts: new Set(),
-                            hasUncertaintyEstimates: new Set(),
-                          })
-                        }
+                        onClick={clearTags}
                         className="text-[0.6875em] text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 underline"
                       >
                         Clear
@@ -4193,9 +4252,9 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                             })`}
                             title={tooltip}
                             onClick={() => toggle("yes")}
-                            className="flex w-full items-center justify-between gap-2 py-1.5 text-left"
+                            className="flex min-h-11 md:min-h-0 w-full items-center justify-between gap-2 py-1.5 text-left"
                           >
-                            <span className="inline-flex items-center gap-1 text-[0.6875em] font-medium text-slate-600 dark:text-slate-300">
+                            <span className="inline-flex items-center gap-1 text-sm md:text-[0.6875em] font-medium text-slate-600 dark:text-slate-300">
                               {label}
                               <HelpCircle
                                 size={10}
@@ -4228,7 +4287,7 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                           className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-[3px]"
                         >
                           <span
-                            className="inline-flex items-center gap-1 text-[0.6875em] font-medium text-slate-600 dark:text-slate-300 cursor-help shrink-0"
+                            className="inline-flex items-center gap-1 text-sm md:text-[0.6875em] font-medium text-slate-600 dark:text-slate-300 cursor-help shrink-0"
                             title={tooltip}
                           >
                             <span>{label}</span>
@@ -4247,8 +4306,9 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                                   key={value}
                                   type="button"
                                   aria-pressed={active}
+                                  aria-label={`${label} ${value} (${count})`}
                                   onClick={() => toggle(value)}
-                                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[0.625em] font-semibold border transition capitalize ${
+                                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-md min-h-11 md:min-h-0 text-sm md:text-[0.625em] font-semibold border transition capitalize ${
                                     active
                                       ? "bg-blue-600 text-white border-blue-600 dark:bg-blue-500 dark:border-blue-500"
                                       : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
@@ -4269,67 +4329,16 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                         </div>
                       );
                     })}
-                  <p className="text-[0.625em] mt-1 text-slate-400 dark:text-slate-500 leading-snug">
-                    Hover a tag name for its meaning. &ldquo;Yes&rdquo;/&ldquo;no&rdquo;
-                    match only verified values; models whose value is unknown or
-                    unreviewed are dimmed (never assumed &ldquo;no&rdquo;) while an
-                    axis is active.
+                  <p className="text-xs md:text-[0.625em] mt-1 text-slate-500 dark:text-slate-400 leading-snug">
+                    Yes and No match only documented values. Models with unknown values
+                    are excluded from the results while a filter is active.
                   </p>
 
-                  {FILTERABLE_DATASET_IDS.length > 0 && (
-                    <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
-                      <div
-                        className="inline-flex items-center gap-1 text-[0.625em] font-semibold text-slate-500 dark:text-slate-400 mb-1 cursor-help"
-                        title="Filter to models whose normalized training datasets include the selected dataset."
-                      >
-                        Trained on dataset
-                        <HelpCircle
-                          size={10}
-                          aria-hidden="true"
-                          className="opacity-50"
-                        />
-                      </div>
-                      <div className="flex flex-wrap gap-1">
-                        {FILTERABLE_DATASET_IDS.map((id) => {
-                          const active = tagFilters.trainedDatasets.has(id);
-                          return (
-                            <button
-                              key={id}
-                              type="button"
-                              aria-pressed={active}
-                              title={getDataset(id)?.notes}
-                              onClick={() =>
-                                setTagFilters((prev) => {
-                                  const next = new Set(prev.trainedDatasets);
-                                  if (next.has(id)) next.delete(id);
-                                  else next.add(id);
-                                  return { ...prev, trainedDatasets: next };
-                                })
-                              }
-                              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[0.6875em] font-semibold border transition ${
-                                active
-                                  ? "bg-blue-600 text-white border-blue-600 ring-2 ring-blue-300 dark:bg-blue-500 dark:border-blue-500 dark:ring-blue-700"
-                                  : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                              }`}
-                            >
-                              {active && (
-                                <Check size={10} aria-hidden="true" className="-ml-0.5" />
-                              )}
-                              {datasetDisplayName(id)}
-                            </button>
-                          );
-                        })}
-                      </div>
-                      <p className="text-[0.625em] mt-1 text-slate-400 dark:text-slate-500 leading-snug">
-                        Only datasets with complete model coverage are shown;
-                        more appear as model&ndash;dataset links are verified.
-                      </p>
-                    </div>
-                  )}
+                  {!mobile && trainingFilters}
                 </div>
 
                 <div className="border-t border-slate-100 dark:border-slate-800 mt-3 pt-3">
-                  <div className="text-[0.6875em] md:text-[0.625em] font-bold mb-2 text-slate-400 dark:text-slate-500 uppercase tracking-widest">
+                  <div className="text-xs md:text-[0.625em] font-bold mb-2 text-slate-500 dark:text-slate-400 uppercase tracking-widest">
                     Colour key
                   </div>
                   <ul className="flex flex-col gap-1">
@@ -4339,6 +4348,7 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                         "inv-gnn",
                         "descriptor",
                         "learnt",
+                        "hosted",
                         "unknown",
                       ] as const
                     ).map((bucket) => (
@@ -4375,8 +4385,9 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                   </button>
                 </div>
 
+                {!browsing && (
                 <div className="border-t border-slate-100 dark:border-slate-800 mt-3 pt-3">
-                  <div className="text-[0.6875em] md:text-[0.625em] font-bold mb-2 text-slate-400 dark:text-slate-500 uppercase tracking-widest">
+                  <div className="text-xs md:text-[0.625em] font-bold mb-2 text-slate-500 dark:text-slate-400 uppercase tracking-widest">
                     Zoom &amp; text size
                   </div>
                   <div className="flex gap-2 mb-2">
@@ -4442,16 +4453,15 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                     </button>
                   </div>
                 </div>
-              </div>
-            )}
-          </div>
-        </div>
+                )}
+          </ExplorerFilters>
+        )}
 
         {/* DETAILS SIDEBAR */}
         <div
           className={`hidden md:flex absolute right-0 top-0 h-full md:w-80 lg:w-96 bg-white/95 dark:bg-slate-900/90 backdrop-blur-sm shadow-2xl dark:shadow-slate-950/70 border-l border-slate-200 dark:border-slate-800 z-30 transition-transform duration-300 ease-in-out flex-col ${selectedNode || selectedEdge ? "translate-x-0" : "translate-x-full"}`}
         >
-          {(selectedNode || selectedEdge) && (
+          {!mobile && (selectedNode || selectedEdge) && (
             <div
               className="p-6 flex-1 flex flex-col gap-4 overflow-y-auto"
             >
@@ -4460,47 +4470,17 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
           )}
         </div>
 
-        <div
-          className={`md:hidden fixed inset-0 z-30 transform transition-transform duration-300 ease-in-out ${
-            selectedNode || selectedEdge ? "translate-y-0" : "translate-y-full pointer-events-none"
-          }`}
-        >
-          <div
-            className="absolute inset-0 bg-white dark:bg-slate-900 shadow-2xl dark:shadow-slate-950/70 overflow-y-auto overscroll-contain"
-            // Pad the bottom of the scroll area to the safe-area inset so
-            // long detail content (links, citation buttons) doesn't collide
-            // with the home indicator on iPhone X+. Insets are 0 on
-            // desktop, so this is a no-op on PCs.
-            style={{
-              paddingBottom: "env(safe-area-inset-bottom, 0)",
-            }}
+        {mobile && (selectedNode || selectedEdge) && (
+          <MobileDialog
+            key={selectedNode?.id ?? `${selectedEdge?.from}-${selectedEdge?.to}`}
+            title={selectedEdge ? "Connection" : "Model details"}
+            onClose={closeDetails}
           >
-            <div
-              className="sticky top-0 z-10 flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur"
-              style={{
-                paddingTop: "max(0.75rem, env(safe-area-inset-top, 0))",
-              }}
-            >
-              <div className="text-[0.9375rem] font-semibold text-slate-700 dark:text-slate-200">
-                {selectedEdge ? "Connection" : "Details"}
-              </div>
-              <button
-                onClick={closeDetails}
-                className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center hover:bg-slate-200 dark:hover:bg-slate-700"
-                aria-label="Close details"
-              >
-                <X size={20} />
-              </button>
-            </div>
-            {(selectedNode || selectedEdge) && (
-              <div className="p-4 space-y-4">
-                {selectedEdge ? renderEdgeDetailContent() : renderDetailContent()}
-              </div>
-            )}
-          </div>
-        </div>
+            {selectedEdge ? renderEdgeDetailContent() : renderDetailContent()}
+          </MobileDialog>
+        )}
       </div>
-      <OnboardingTour />
+      {viewportReady && !mobile && <OnboardingTour />}
     </div>
   );
 }
