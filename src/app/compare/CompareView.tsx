@@ -9,6 +9,24 @@ import { datasetList, levelLabel, theoryList, trainingSearch } from "@/data/trai
 
 const MAX_COMPARE = 4;
 
+const EXAMPLES = [
+  {
+    ids: ["mace_mp0", "chgnet"],
+    task: "Relaxing crystals",
+    tip: "Check the training structures and magnetic properties, then test lattice constants against your reference calculations.",
+  },
+  {
+    ids: ["nequip", "allegro"],
+    task: "Training a force field",
+    tip: "Compare message passing with a strictly local architecture. Measure force errors and simulation speed on the same system.",
+  },
+  {
+    ids: ["mace", "mace_mp0"],
+    task: "Choosing a starting point",
+    tip: "MACE is an architecture. MACE-MP-0 supplies trained weights. Check what the pretrained model covers before fitting your own.",
+  },
+];
+
 const formatBoolNullable = (v: boolean | null | undefined): string => {
   if (v === true) return "yes";
   if (v === false) return "no";
@@ -379,9 +397,34 @@ export default function CompareView({
       />
 
       {selected.length === 0 ? (
-        <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">
-          Add models above to start comparing.
-        </p>
+        <section className="mt-8">
+          <h2 className="text-lg font-semibold">Start with an example</h2>
+          <ul className="mt-3 grid gap-4 md:grid-cols-3">
+            {EXAMPLES.map(({ ids, task, tip }) => {
+              const [a, b] = ids.map((id) => allModels.find((m) => m.id === id));
+              if (!a || !b) return null;
+              return (
+                <li key={task} className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+                  <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{task}</p>
+                  <h3 className="mt-2 font-semibold">
+                    <Link className="hover:underline" href={`/models/${a.id}`}>{a.label}</Link>
+                    <span className="font-normal text-slate-500 dark:text-slate-400"> vs </span>
+                    <Link className="hover:underline" href={`/models/${b.id}`}>{b.label}</Link>
+                  </h3>
+                  <p className="my-3 grow text-sm leading-relaxed text-slate-600 dark:text-slate-300">{tip}</p>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedIds(ids)}
+                    aria-label={`Compare ${a.label} and ${b.label}`}
+                    className="min-h-11 self-start text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300"
+                  >
+                    Compare side by side →
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       ) : (
         <>
         <div className="mt-4 md:mt-6 flex flex-wrap items-center justify-between gap-2 md:gap-3">
@@ -415,7 +458,7 @@ export default function CompareView({
               className="flex items-center rounded-lg bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-200 border border-blue-200 dark:border-blue-900"
             >
               <Link
-                href={`/?model=${encodeURIComponent(m.id)}`}
+                href={`/models/${encodeURIComponent(m.id)}`}
                 className="flex min-h-11 flex-1 items-center pl-2 py-1 text-sm font-medium [overflow-wrap:anywhere] hover:underline"
               >
                 {m.label}
@@ -455,7 +498,7 @@ export default function CompareView({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <Link
-                        href={`/?model=${encodeURIComponent(m.id)}`}
+                        href={`/models/${encodeURIComponent(m.id)}`}
                         className="text-slate-900 dark:text-slate-100 hover:underline"
                       >
                         {m.label}

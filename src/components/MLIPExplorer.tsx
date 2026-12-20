@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   ExternalLink,
   Github,
@@ -3269,6 +3270,12 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
               />
             </div>
             <h2 className={titleClass}>{selectedNode.label}</h2>
+            <Link
+              href={`/models/${encodeURIComponent(selectedNode.id)}`}
+              className="mt-1 inline-block text-sm font-medium text-blue-700 hover:underline dark:text-blue-300"
+            >
+              Model profile and related models →
+            </Link>
           </div>
           <button
             onClick={() => setSelectedNode(null)}
@@ -3896,12 +3903,8 @@ Describe the issue (broken link, outdated description, missing metadata, incorre
                   {node.githubUrl && (
                     <meta itemProp="codeRepository" content={node.githubUrl} />
                   )}
-                  {(node.paperUrl || node.hostedUrl || node.githubUrl) && (
-                    <meta
-                      itemProp="url"
-                      content={node.paperUrl ?? node.hostedUrl ?? node.githubUrl ?? ""}
-                    />
-                  )}
+                  <link itemProp="url" href={`/models/${encodeURIComponent(node.id)}`} />
+                  {node.paperUrl && <link itemProp="citation" href={node.paperUrl} />}
                   {node.license && (
                     <meta itemProp="license" content={node.license} />
                   )}
