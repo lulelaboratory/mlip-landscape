@@ -7,8 +7,8 @@ import FeedbackButton from "@/components/FeedbackButton";
 import pkg from "../../package.json";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import { SITE_URL } from "./discovery";
 
-const SITE_URL = "https://www.mliphub.com";
 const SITE_NAME = "MLIP Hub";
 const SITE_TITLE = "MLIP Hub – Machine Learning Interatomic Potentials";
 const SITE_DESCRIPTION =
@@ -162,6 +162,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <link rel="describedby" href="/llms.txt" type="text/plain" />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <script
           type="application/ld+json"

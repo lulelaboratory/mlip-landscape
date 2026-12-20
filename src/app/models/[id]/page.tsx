@@ -9,6 +9,8 @@ import {
 } from "@/data/landscape";
 import { getModelNodes } from "@/data/landscape-fill-status";
 import { datasetLabel, levelLabel } from "@/data/training";
+import { comparisons } from "@/data/alternatives";
+import { SITE_URL } from "@/app/discovery";
 
 const models = getModelNodes();
 const byId = new Map(models.map((model) => [model.id, model]));
@@ -26,7 +28,7 @@ function getModel(id: string) {
 
 export function generateMetadata({ params }: Props): Metadata {
   const model = getModel(params.id);
-  const url = `https://www.mliphub.com/models/${encodeURIComponent(model.id)}`;
+  const url = `${SITE_URL}/models/${encodeURIComponent(model.id)}`;
   const topic = model.entityType === "architecture" ? "Architecture" : "Training data";
   const title = `${model.label} (${model.year}) | ${topic} and related models`;
   const socialTitle = `${title} – MLIP Hub`;
@@ -178,12 +180,30 @@ export default function ModelPage({ params }: Props) {
   const model = getModel(params.id);
   const id = encodeURIComponent(model.id);
   const related = relatedModels(model);
+  const example = comparisons.find(({ options }) => options.some((item) => item.id === model.id));
   const status = effectiveVerificationStatus(model).replace(/_/g, " ");
+  const url = `${SITE_URL}/models/${id}`;
+  const profile = {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "@id": `${url}#webpage`,
+    url,
+    name: `${model.label} (${model.year}) – MLIP Hub`,
+    description: model.desc,
+    isPartOf: { "@id": `${SITE_URL}/#website` },
+    about: { "@type": "Thing", name: model.label },
+    citation: model.paperUrl ? { "@type": "CreativeWork", url: model.paperUrl } : undefined,
+    relatedLink: related.map(([other]) => `${SITE_URL}/models/${encodeURIComponent(other.id)}`),
+  };
   return (
     <article
       aria-labelledby="model-name"
       className="min-h-0 overflow-y-auto [overflow-wrap:anywhere]"
     >
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(profile).replace(/</g, "\\u003c") }}
+      />
       <div className="mx-auto max-w-6xl px-4 pb-24 pt-5 sm:px-6 md:pt-10">
         <nav aria-label="Model navigation" className="mb-6 flex flex-wrap justify-between gap-4 text-sm">
           <ol itemScope itemType="https://schema.org/BreadcrumbList" className="flex flex-wrap items-center gap-2">
@@ -217,6 +237,11 @@ export default function ModelPage({ params }: Props) {
             </h1>
             <p className={`${mutedStyle} mt-2`}>{model.author}</p>
             <p className="mt-5 max-w-prose leading-7 text-slate-700 dark:text-slate-200">{model.desc}</p>
+            {example && (
+              <Link href={`/alternatives#${example.anchor}`} className={`${linkStyle} mt-4 inline-block text-sm`}>
+                {example.question}
+              </Link>
+            )}
             <div className="mt-5 flex flex-wrap gap-3 text-sm font-semibold">
               <Link href={`/?model=${id}`} prefetch={false}
                 className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-3 text-white hover:bg-blue-800">
@@ -255,6 +280,10 @@ export default function ModelPage({ params }: Props) {
         {related.length > 0 && (
           <section>
             <h2 className={headingStyle}>Related models</h2>
+            <p className={`${mutedStyle} mt-1`}>
+              A shared dataset or architecture does not guarantee the same coverage.{" "}
+              <Link href="/alternatives" className={linkStyle}>How to evaluate MLIP alternatives</Link>
+            </p>
             <ul className="mt-4 grid gap-4 md:grid-cols-3">
               {related.map(([other, { reason, source }]) => (
                 <li key={other.id} className="flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">

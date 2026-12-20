@@ -103,6 +103,12 @@ export default function CitePage() {
 
       <section className="space-y-3 mb-8">
         <h2 className="text-xl font-semibold">Machine-readable metadata</h2>
+        <p className="text-sm leading-relaxed">
+          The <a href="/llms.txt" className="underline text-blue-600 dark:text-blue-400">site index for assistants</a>{" "}
+          links to the <a href="/models.md" className="underline text-blue-600 dark:text-blue-400">model directory in Markdown</a>{" "}
+          and the <a href="/alternatives.md" className="underline text-blue-600 dark:text-blue-400">comparison guide with primary sources</a>.
+          Use the individual profile URL to reference a catalogue entry.
+        </p>
         <p className="text-sm">
           The repository ships a{" "}
           <a

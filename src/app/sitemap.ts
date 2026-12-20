@@ -1,12 +1,12 @@
 import type { MetadataRoute } from "next";
 import { getModelNodes } from "@/data/landscape-fill-status";
-
-const SITE_URL = "https://www.mliphub.com";
+import { SITE_URL } from "./discovery";
 
 const STATIC_PATHS = [
   "/",
   "/models",
   "/compare",
+  "/alternatives",
   "/stats",
   "/learn",
   "/cite",

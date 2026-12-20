@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { INITIAL_NODES, type ModelNode } from "@/data/landscape";
 import CompareView from "./CompareView";
 
@@ -32,7 +33,10 @@ export default function ComparePage() {
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
           Check training data, element coverage and licenses for up to four MLIPs.
-          Copy the page link to share your comparison or download it as a CSV.
+          Copy the page link to share your comparison or download it as a CSV.{" "}
+          <Link href="/alternatives" className="font-medium text-blue-700 hover:underline dark:text-blue-300">
+            Which MLIP alternatives fit my system?
+          </Link>
         </p>
       </header>
       <CompareView allModels={models} />

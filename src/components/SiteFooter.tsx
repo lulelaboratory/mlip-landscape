@@ -25,6 +25,15 @@ export default function SiteFooter() {
         ·
       </span>
       <Link
+        href="/alternatives"
+        className="text-slate-700 dark:text-slate-200 font-medium hover:underline"
+      >
+        MLIP alternatives
+      </Link>
+      <span aria-hidden="true" className="hidden sm:inline">
+        ·
+      </span>
+      <Link
         href="/cite"
         className="text-slate-700 dark:text-slate-200 font-medium hover:underline"
       >

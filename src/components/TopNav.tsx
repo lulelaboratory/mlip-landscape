@@ -124,6 +124,14 @@ export default function TopNav() {
             </div>
             {open && (
               <nav aria-label="More" className="lg:hidden mt-1 text-sm text-slate-700 dark:text-slate-200">
+                <Link
+                  href="/alternatives"
+                  aria-current={pathname === "/alternatives" ? "page" : undefined}
+                  onClick={() => setOpen(false)}
+                  className="flex min-h-11 items-center rounded-lg px-3 hover:bg-slate-100 dark:hover:bg-slate-800 aria-[current=page]:font-bold"
+                >
+                  MLIP alternatives
+                </Link>
                 {LINKS.filter(({ primary }) => !primary).map(({ href, label }) => (
                   <Link
                     key={href}
