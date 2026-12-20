@@ -984,6 +984,12 @@ export default function LearnPage() {
           >
             Compare models
           </Link>
+          <Link
+            href="/alternatives"
+            className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+          >
+            Find MLIP alternatives
+          </Link>
         </div>
       </header>
 

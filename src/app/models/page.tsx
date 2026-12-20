@@ -10,7 +10,7 @@ const description =
 export const metadata: Metadata = {
   title,
   description,
-  alternates: { canonical: "/models" },
+  alternates: { canonical: "/models", types: { "text/markdown": "/models.md" } },
   openGraph: { type: "website", url: "/models", siteName: "MLIP Hub", title, description },
   twitter: { card: "summary_large_image", title, description },
 };
@@ -36,6 +36,9 @@ export default function ModelsPage() {
           Open a profile for papers, code and related models, or select up to four to compare.{" "}
           <Link href="/learn#compare" className="font-medium text-blue-700 hover:underline dark:text-blue-300">
             How to choose an MLIP
+          </Link>{" · "}
+          <Link href="/alternatives" className="font-medium text-blue-700 hover:underline dark:text-blue-300">
+            Find alternatives by task
           </Link>
         </p>
       </header>
