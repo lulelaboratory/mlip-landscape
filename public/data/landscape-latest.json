@@ -11257,8 +11257,10 @@
       "elementsCovered": "—",
       "equivariance": "constrained",
       "architecture": "gnn",
+      "longRange": true,
       "entityType": "trained_model",
       "architectureFamily": "FACTO (fast atom-centered tensor operator)",
+      "trainingScope": "domain_specific",
       "chargeSpinEvidence": "The abstract (arXiv 2612.23832) describes a 'charge-density-informed' potential that couples the local equivariant FACTO model with a nonlocal self-consistent ACKS2 (Atom-Condensed Kohn-Sham DFT Approximated to Second Order) electrostatic module for reactive electrode-electrolyte interfaces, so supportsCharges recorded true; no spin conditioning is described (supportsSpins null). From the search-indexed abstract; full paper not fetched (arxiv.org blocked by network egress policy). Element set not stated in the abstract, so elementsCovered left as '—'.",
       "verificationStatus": "partially_verified",
       "verifiedSources": [
@@ -11266,7 +11268,7 @@
       ],
       "lastVerifiedDate": "2026-12-20",
       "verifiedBy": "llm_assisted",
-      "evidenceNotes": "2026-12-20 auto-update: arXiv ID 2612.23832 ('FACTO-ACKS2: A charge-density-informed machine learning interatomic potential for reactive electrode-electrolyte interfaces', submitted 2026-12-15, cond-mat.mtrl-sci), title and author list (Taiping Hu, Runze Liu, Li Fu, Chang Han, Siyuan Liu, Tianze Zheng, Sheng Gong, Bin Jin, Xinyan Wang, Wen Yan, Kuang Yu, Shenzhen Xu; recorded as 'Taiping Hu et al.') corroborated across multiple independent web-search passes (arXiv abs/pdf listings and a mirror). Direct fetch of arXiv blocked by network egress policy, so the full paper was not read. No public code repository found at review time, so paperUrl only and githubUrl absent. Builds on the FACTO architecture (arXiv 2611.03276); shares several authors. Training data / element set / accuracy-speed tiers not stated in the indexed abstract and left unset (prefer absent over a guess)."
+      "evidenceNotes": "2026-12-20 auto-update: arXiv ID 2612.23832 ('FACTO-ACKS2: A charge-density-informed machine learning interatomic potential for reactive electrode-electrolyte interfaces', submitted 2026-12-15, cond-mat.mtrl-sci), title and author list (Taiping Hu, Runze Liu, Li Fu, Chang Han, Siyuan Liu, Tianze Zheng, Sheng Gong, Bin Jin, Xinyan Wang, Wen Yan, Kuang Yu, Shenzhen Xu; recorded as 'Taiping Hu et al.') corroborated across multiple independent web-search passes (arXiv abs/pdf listings and a mirror). Direct fetch of arXiv blocked by network egress policy, so the full paper was not read. No public code repository found at review time, so paperUrl only and githubUrl absent. Builds on the FACTO architecture (arXiv 2611.03276); shares several authors. Training data / element set / accuracy-speed tiers not stated in the indexed abstract and left unset (prefer absent over a guess). longRange true from the nonlocal self-consistent ACKS2 electrostatic module named in the abstract; trainingScope domain_specific (electrode-electrolyte interfaces). 2026-12-20 consolidation: supersedes the duplicate FACTO-ACKS2 entry in unmerged auto-update PR #117; that entry's 'reciprocal-space charge density' training claim and its 'different author group from FACTO' note were not carried over (the first is unconfirmed; the second conflicts with the shared author list)."
     },
     {
       "id": "iann",
@@ -12115,6 +12117,121 @@
       "tags": [
         "vitrify-dynamics-0-20261210"
       ]
+    },
+    {
+      "id": "tucip",
+      "type": "node",
+      "category": "Equivariant",
+      "label": "TUCIP",
+      "year": 2026,
+      "author": "Polat, Kurban, Serpedin, Kurban",
+      "x": 12140,
+      "y": 150,
+      "desc": "Conservative O(3)-equivariant potential anchoring one anisotropic Gaussian cloud per atom plus k mobile valence clouds whose positions/shapes capture local overlap, electrostatic screening and dispersion. Trained on energies+forces; evaluated on SPICE-MACE-OFF and QM7-X.",
+      "githubUrl": "https://github.com/KurbanIntelligenceLab/TUCIP",
+      "paperUrl": "https://arxiv.org/abs/2612.21153",
+      "isNew": true,
+      "coverage": [
+        "small organic molecules",
+        "biomolecules / solvated proteins"
+      ],
+      "useCases": [
+        "molecular MD",
+        "biomolecular force fields",
+        "dispersion / electrostatics-aware potentials"
+      ],
+      "properties": [
+        "energy",
+        "forces",
+        "dipole"
+      ],
+      "tags": [
+        "equivariant",
+        "O(3)",
+        "Gaussian clouds",
+        "molecular",
+        "Triton kernels"
+      ],
+      "supportsCharges": null,
+      "supportsSpins": null,
+      "elementsCovered": "organic / biomolecular main-group chemistry (evaluated on SPICE-MACE-OFF and QM7-X; reference code examples use H, O)",
+      "trainedDatasets": [
+        "spice"
+      ],
+      "trainingData": [
+        "SPICE-MACE-OFF (training/eval subsets)",
+        "QM7-X (out-of-distribution dipole probe)"
+      ],
+      "equivariance": "constrained",
+      "architecture": "gnn",
+      "longRange": false,
+      "entityType": "architecture",
+      "architectureFamily": "TUCIP (anisotropic Gaussian-cloud O(3)-equivariant potential)",
+      "trainingScope": "domain_specific",
+      "isFoundationModel": "unknown",
+      "accuracyTier": "high",
+      "accuracyEvidence": "arXiv 2612.21153 abstract/HTML + KurbanIntelligenceLab/TUCIP README (web search + GitHub repo fetched 2026-12-16; direct arXiv fetch egress-blocked): on 528 BEGDB non-covalent geometries TUCIP1 reports 0.210 kcal/mol energy RMSE, ~41% below MACE-OFF23(L) (0.357); results also reported across SPICE-MACE-OFF subsets and a QM7-X dipole probe on 25 unseen molecular graphs. Developer-reported preprint numbers; not independently reproduced.",
+      "benchmarkContext": "SPICE-MACE-OFF (mean over seven subsets) and BEGDB non-covalent interaction geometries for energy/force accuracy; QM7-X dipole probe on unseen molecular graphs; single-GPU memory footprint for a 2,002-atom solvated protein.",
+      "verificationStatus": "partially_verified",
+      "verifiedSources": [
+        "https://arxiv.org/abs/2612.21153",
+        "https://github.com/KurbanIntelligenceLab/TUCIP"
+      ],
+      "lastVerifiedDate": "2026-12-16",
+      "verifiedBy": "llm_assisted",
+      "evidenceNotes": "2026-12-16 auto-update: arXiv 2612.21153 ('Tunable Unbound Clouds for Interatomic Potentials', Can Polat, Mustafa Kurban, Erchin Serpedin, Hasan Kurban; Kurban Intelligence Lab; submitted 2026-12-13) corroborated across multiple independent web-search passes, and the public GitHub repo KurbanIntelligenceLab/TUCIP (MIT license, 8 commits) was fetched in-session and its README read. TUCIP is a conservative O(3)-equivariant interatomic potential (category Equivariant / equivariance constrained): each atom anchors an anisotropic Gaussian cloud and carries k mobile valence clouds (default k=1; k=0 lowers force-evaluation cost), whose positions and shapes encode local overlap, electrostatic screening and dispersion. Trained on energies and forces only; forces are the negative position gradient of the energy (conservative). Implemented with custom sparse-graph Triton autograd kernels. supportsCharges/supportsSpins left null — it predicts dipoles (QM7-X probe) but the README does not state charge/spin inputs. elementsCovered is descriptive: the README does not enumerate elements; examples use H and O and evaluation is on SPICE-MACE-OFF / QM7-X organic-biomolecular chemistry, so trainedDatasets links 'spice' (SPICE-MACE-OFF) only and QM7-X is kept as a free-form OOD-probe note. entityType architecture so isFoundationModel left 'unknown'. Direct arXiv/mirror fetch blocked by session network egress policy, so the full paper PDF was not read; accuracy numbers are preprint/author-reported."
+    },
+    {
+      "id": "epic",
+      "type": "node",
+      "category": "Equivariant",
+      "label": "EPiC",
+      "year": 2026,
+      "author": "L. Nguyen, C. Pham, K. Xia, B. Nguyen",
+      "x": 12420,
+      "y": 150,
+      "desc": "Force-Field-Aligned Equivariant Path Complex NN: an E(3)-equivariant architecture lifting a structure into rank-0 atoms, rank-1 pairs, rank-2 angle paths and rank-3 torsion paths, giving invariant energies with conservative forces plus direct equivariant position prediction.",
+      "paperUrl": "https://arxiv.org/abs/2612.16752",
+      "isNew": true,
+      "coverage": [
+        "small organic molecules"
+      ],
+      "useCases": [
+        "molecular force field",
+        "ab-initio MD surrogate"
+      ],
+      "properties": [
+        "energy",
+        "forces"
+      ],
+      "maintenance": "experimental",
+      "lastReviewed": "2026-12-17",
+      "trainingData": [
+        "MD17 / rMD17 (small-molecule force-field benchmarks)"
+      ],
+      "trainedDatasets": [
+        "md17"
+      ],
+      "tags": [
+        "equivariant",
+        "path complex",
+        "higher-order",
+        "message-passing"
+      ],
+      "supportsCharges": null,
+      "supportsSpins": null,
+      "elementsCovered": "small organic molecules (MD17 / rMD17 benchmark set)",
+      "equivariance": "constrained",
+      "architecture": "gnn",
+      "entityType": "architecture",
+      "architectureFamily": "EPiC (equivariant path complex / higher-order simplicial)",
+      "verificationStatus": "partially_verified",
+      "verifiedSources": [
+        "https://arxiv.org/abs/2612.16752"
+      ],
+      "lastVerifiedDate": "2026-12-17",
+      "verifiedBy": "llm_assisted",
+      "evidenceNotes": "2026-12-17 auto-update: arXiv 2612.16752 ('Force-Field-Aligned Equivariant Path Complex Neural Networks for Learning Interatomic Potentials'; authors Long Nguyen, Cuong Pham, Kelin Xia, Binh Nguyen) corroborated across multiple independent web-search passes (abstract/HTML listings and aggregator pages). EPiC is an E(3)-equivariant 'path complex' architecture lifting configurations into rank-0 atoms / rank-1 pairs / rank-2 angle paths / rank-3 torsion paths; reported experiments on MD17 / rMD17 and other force-field benchmarks. Recorded as entityType 'architecture' (a new backbone evaluated on benchmarks, not a released foundation model), so trainingScope and the foundation/speed/accuracy claim fields are left unset pending the full paper. supportsCharges/supportsSpins set null (not described in the snippets). Direct arXiv PDF fetch blocked by the session network egress policy, so the full paper was not read. No official public code repository found at review time — the github.com/SuthPhy2Ai/EPIC hit is a DIFFERENT, unrelated project (EPIC = Energy-Propagated Intrinsic Confidence, an uncertainty-quantification framework, arXiv 2611.00942) — so githubUrl is intentionally omitted rather than guessed; paperUrl only."
     }
   ],
   "groups": [
