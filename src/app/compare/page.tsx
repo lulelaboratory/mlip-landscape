@@ -2,11 +2,16 @@ import type { Metadata } from "next";
 import { INITIAL_NODES, type ModelNode } from "@/data/landscape";
 import CompareView from "./CompareView";
 
+const title = "Compare MLIPs and machine learning force fields";
+const description =
+  "Compare up to four interatomic potentials side by side. Check training data, element coverage, predicted properties and licensing, then export a CSV.";
+
 export const metadata: Metadata = {
-  title: "Compare models",
-  description:
-    "Compare selected machine-learning interatomic potentials side by side: year, category, license, frameworks, properties, training data, and tags.",
+  title,
+  description,
   alternates: { canonical: "/compare" },
+  openGraph: { type: "website", url: "/compare", siteName: "MLIP Hub", title, description },
+  twitter: { card: "summary_large_image", title, description },
 };
 
 export default function ComparePage() {
@@ -23,10 +28,11 @@ export default function ComparePage() {
           id="compare-heading"
           className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100"
         >
-          Compare models
+          Compare machine learning interatomic potentials
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Pick up to four models. Copy the page link to share your comparison.
+          Check training data, element coverage and licenses for up to four MLIPs.
+          Copy the page link to share your comparison or download it as a CSV.
         </p>
       </header>
       <CompareView allModels={models} />

@@ -1,58 +1,24 @@
 import MLIPExplorer from "@/components/MLIPExplorer";
-import { INITIAL_NODES, type ModelNode } from "@/data/landscape";
-
-const models = INITIAL_NODES.filter((n): n is ModelNode => n.type === "node");
+import { getModelNodes } from "@/data/landscape-fill-status";
 
 export default function HomePage() {
   return (
     <>
-      <MLIPExplorer />
-      {/* Semantic, crawler-friendly mirror of the interactive map. Visible to
-          search engines and assistive tech that cannot interpret the canvas. */}
-      <section className="sr-only" aria-label="MLIP Hub model directory">
-        <h1>MLIP Hub – machine-learning interatomic potentials</h1>
+      {/* Give keyboard and screen reader users a shortcut before the map.
+          The full text catalogue and its profile links live at /models. */}
+      <section
+        aria-label="About the map"
+        className="sr-only focus-within:not-sr-only focus-within:absolute focus-within:inset-x-0 focus-within:top-14 focus-within:z-40 focus-within:bg-white focus-within:p-5 focus-within:shadow-lg dark:focus-within:bg-slate-900 [&_a]:underline"
+      >
+        <h1 className="font-semibold">MLIP Hub – Machine Learning Interatomic Potentials</h1>
         <p>
-          A curated directory of machine-learning interatomic potentials
-          (MLIPs). Each entry lists the model name, category, release year,
-          authoring group, and a short description.
+          Explore {getModelNodes().length} models and architectures on the map, or{" "}
+          <a href="/models">browse the MLIP directory as a table</a>.
+          You can also <a href="/compare">compare force fields</a> or{" "}
+          <a href="/learn">learn how to choose an interatomic potential</a>.
         </p>
-        {/* Kept deliberately lean: name, category, year, author, description
-            and links. Richer per-model metadata (license, tags, datasets…)
-            lives on /models and in the published JSON snapshot — repeating it
-            here roughly doubled the home page's HTML weight (the markup is
-            also serialized a second time into the RSC payload). */}
-        <ul>
-          {models.map((m) => (
-            <li key={m.id}>
-              <article
-                itemScope
-                itemType="https://schema.org/SoftwareSourceCode"
-                id={`model-${m.id}`}
-              >
-                <h2 itemProp="name">{m.label}</h2>
-                <p>
-                  <span itemProp="applicationCategory">{m.category}</span> ·{" "}
-                  <time itemProp="datePublished" dateTime={String(m.year)}>
-                    {m.year}
-                  </time>{" "}
-                  · <span itemProp="author">{m.author}</span>
-                </p>
-                <p itemProp="description">{m.desc}</p>
-                {m.paperUrl && (
-                  <a href={m.paperUrl} itemProp="url">
-                    Paper: {m.label}
-                  </a>
-                )}
-                {m.githubUrl && (
-                  <a href={m.githubUrl} itemProp="codeRepository">
-                    Code: {m.label}
-                  </a>
-                )}
-              </article>
-            </li>
-          ))}
-        </ul>
       </section>
+      <MLIPExplorer />
     </>
   );
 }

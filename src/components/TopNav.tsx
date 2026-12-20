@@ -11,7 +11,7 @@ type NavLink = { href: string; label: string; primary?: boolean };
 
 const LINKS: NavLink[] = [
   { href: "/", label: "Explore", primary: true },
-  { href: "/models", label: "Table", primary: true },
+  { href: "/models", label: "Models", primary: true },
   { href: "/stats", label: "Statistics" },
   { href: "/compare", label: "Compare", primary: true },
   { href: "/learn", label: "Learn MLIPs" },
@@ -74,7 +74,8 @@ export default function TopNav() {
               MLIP Hub
             </div>
             <div className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 font-medium truncate">
-              Interatomic Potential Explorer
+              <span className="xl:hidden">Interatomic Potential Explorer</span>
+              <span className="hidden xl:inline">Machine Learning Interatomic Potentials</span>
             </div>
           </div>
         </Link>

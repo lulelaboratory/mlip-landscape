@@ -10,13 +10,15 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 
 const SITE_URL = "https://www.mliphub.com";
 const SITE_NAME = "MLIP Hub";
+const SITE_TITLE = "MLIP Hub – Machine Learning Interatomic Potentials";
 const SITE_DESCRIPTION =
-  "MLIP Hub is an interactive, curated map of machine-learning interatomic potentials — equivariant, invariant, descriptor, and transformer-style foundation models — with their lineage, papers, and code.";
+  "Explore machine learning interatomic potentials (MLIPs) on an interactive map. Compare MACE, NequIP, CHGNet and other models by training data, coverage and license.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
+  verification: { google: "Aku1ofIZS1gpDOpy7ZxujkbU0PYneZBYQ-u8Q0rxRkc" },
   title: {
-    default: `${SITE_NAME} – Interatomic Potential Explorer`,
+    default: SITE_TITLE,
     template: `%s – ${SITE_NAME}`,
   },
   description: SITE_DESCRIPTION,
@@ -48,12 +50,12 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: SITE_URL,
     siteName: SITE_NAME,
-    title: `${SITE_NAME} – Interatomic Potential Explorer`,
+    title: SITE_TITLE,
     description: SITE_DESCRIPTION,
   },
   twitter: {
     card: "summary_large_image",
-    title: `${SITE_NAME} – Interatomic Potential Explorer`,
+    title: SITE_TITLE,
     description: SITE_DESCRIPTION,
   },
   robots: {
@@ -98,7 +100,7 @@ const version = (pkg as { version: string }).version;
 // Site-level JSON-LD only. The per-model ItemList that used to live here
 // serialized the entire catalogue (~94 KB) into every page's <head> — twice,
 // counting the RSC payload — including 404s. Per-model structured data is
-// exposed as microdata on the home page's semantic directory and on /models,
+// exposed as microdata on the interactive map and on /models,
 // and the Dataset entry below points crawlers at the machine-readable
 // JSON/CSV snapshots.
 const structuredData = {

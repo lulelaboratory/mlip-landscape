@@ -1,12 +1,18 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { INITIAL_NODES, type ModelNode } from "@/data/landscape";
 import ModelsTable from "./ModelsTable";
 
+const title = "MLIP directory – Machine learning interatomic potentials";
+const description =
+  "Find machine learning interatomic potentials by element, training dataset or architecture. Explore model profiles, papers, code and alternatives for your simulation.";
+
 export const metadata: Metadata = {
-  title: "All models – sortable table",
-  description:
-    "Tabular view of every machine-learning interatomic potential in MLIP Hub, with sortable columns for year, category, license, and maintenance status.",
+  title,
+  description,
   alternates: { canonical: "/models" },
+  openGraph: { type: "website", url: "/models", siteName: "MLIP Hub", title, description },
+  twitter: { card: "summary_large_image", title, description },
 };
 
 export default function ModelsPage() {
@@ -23,15 +29,14 @@ export default function ModelsPage() {
           id="models-table-heading"
           className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100"
         >
-          All models
+          MLIP directory
         </h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400 md:hidden">
-          Tap a model to explore it or select up to four to compare.
-        </p>
-        <p className="hidden md:block text-sm text-slate-500 dark:text-slate-400 mt-1">
-          {models.length} machine-learning interatomic potentials. Click a
-          column header to sort. Use the search to filter by name, author, tag,
-          or category.
+        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+          Browse {models.length} machine learning interatomic potentials and related architectures.
+          Open a profile for papers, code and related models, or select up to four to compare.{" "}
+          <Link href="/learn#compare" className="font-medium text-blue-700 hover:underline dark:text-blue-300">
+            How to choose an MLIP
+          </Link>
         </p>
       </header>
       <ModelsTable models={models} />

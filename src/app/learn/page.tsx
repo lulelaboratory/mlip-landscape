@@ -12,11 +12,22 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 
+const title = "What is an MLIP? How to choose an interatomic potential";
+const description =
+  "Learn how machine learning interatomic potentials (MLIPs) predict energies and forces. Compare models for molecular dynamics and materials simulations.";
+
 export const metadata: Metadata = {
-  title: "Learn MLIPs",
-  description:
-    "A practical guide to MLIP architectures, their physical constraints, and how to read the MLIP Hub map. Covers descriptor-based, invariant, equivariant, transformer-style, and foundation MLIPs.",
+  title,
+  description,
   alternates: { canonical: "/learn" },
+  openGraph: {
+    type: "article",
+    url: "/learn",
+    siteName: "MLIP Hub",
+    title,
+    description,
+  },
+  twitter: { card: "summary_large_image", title, description },
 };
 
 // ---------------------------------------------------------------------------
@@ -957,8 +968,8 @@ export default function LearnPage() {
           What are machine-learning interatomic potentials?
         </h1>
         <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 mt-3 leading-relaxed">
-          A practical guide to MLIP architectures, their physical constraints,
-          and how to read the MLIP Hub map.
+          Learn how models predict forces between atoms, what their architectures
+          assume, and how to choose a potential for your simulation.
         </p>
         <div className="mt-5 flex flex-wrap gap-2 text-sm">
           <Link
@@ -979,18 +990,19 @@ export default function LearnPage() {
       {/* Top callout */}
       <aside
         role="note"
-        aria-label="Curated landscape, not a benchmark"
+        aria-label="How to use this guide"
         className="mb-8 rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/60 dark:bg-blue-950/30 px-4 sm:px-5 py-4 text-sm"
       >
         <p className="font-semibold text-blue-900 dark:text-blue-100 mb-1">
-          MLIP Hub is a curated landscape, not a benchmark.
+          Comparing models for a particular system?
         </p>
         <p className="text-slate-700 dark:text-slate-200">
-          This guide explains how machine-learning interatomic potentials are
-          commonly organized by architecture and physical assumptions. It does
-          not rank models by accuracy or recommend one universal best model.
-          For model-specific claims, cite the original paper and check the
-          model card.
+          Start with the{" "}
+          <a href="#compare" className="underline text-blue-700 dark:text-blue-300">
+            model selection checklist
+          </a>
+          . MLIP Hub compares documented capabilities. To judge accuracy, check
+          the original papers and test each model on your own system.
         </p>
       </aside>
 
@@ -1048,7 +1060,7 @@ export default function LearnPage() {
               href="#compare"
               className="text-blue-600 dark:text-blue-400 hover:underline"
             >
-              Choosing what to compare
+              How to choose an MLIP
             </a>
           </li>
           <li>
@@ -1076,18 +1088,21 @@ export default function LearnPage() {
           1. What is an MLIP?
         </h2>
         <p className="leading-relaxed">
-          Machine-learning interatomic potentials, or <strong>MLIPs</strong>,
-          use machine learning to approximate the energy and forces of
-          atomistic systems. They are designed to make molecular dynamics,
-          structure relaxation, materials screening, and related simulations
-          much faster than repeatedly solving the electronic-structure problem
-          from scratch.
+          A <strong>machine learning interatomic potential (MLIP)</strong> learns
+          from reference calculations, often from density functional theory
+          (DFT), to predict the energy of an atomic structure or the forces on
+          its atoms. This can speed up molecular dynamics, structure relaxation
+          and materials screening by replacing repeated electronic structure
+          calculations.
         </p>
         <p className="leading-relaxed mt-3">
-          An atomistic simulation needs a rule for computing how atoms
-          interact. In first-principles simulations, that rule comes from
-          electronic-structure calculations such as density functional theory.
-          In an MLIP, the rule is learned from reference data.
+          In molecular dynamics, researchers often call an MLIP a{" "}
+          <strong>machine learning force field (MLFF)</strong>. A{" "}
+          <strong>neural network potential (NNP)</strong> uses a neural network
+          to learn the interaction. Other MLIPs use methods such as kernel
+          regression. A <strong>universal MLIP (uMLIP)</strong> aims to cover
+          many chemistries with one trained model. Its accuracy can still vary
+          between phases, temperatures and compositions.
         </p>
         <p className="leading-relaxed mt-3">A typical MLIP takes an atomic structure as input:</p>
         <ul className="list-disc list-inside space-y-1 mt-2 text-sm sm:text-base">
@@ -1295,9 +1310,9 @@ export default function LearnPage() {
             href="/models"
             className="underline text-blue-600 dark:text-blue-400"
           >
-            Table
+            Models
           </Link>
-          , or compare any two side by side at{" "}
+          , or view up to four models side by side at{" "}
           <Link
             href="/compare"
             className="underline text-blue-600 dark:text-blue-400"
@@ -1311,13 +1326,45 @@ export default function LearnPage() {
       {/* Section 6 */}
       <section id="compare" className="scroll-mt-24 mb-12">
         <h2 className="text-2xl font-semibold text-slate-900 dark:text-slate-100 mb-3">
-          6. Choosing what to compare
+          6. How to choose an MLIP
         </h2>
         <p className="leading-relaxed">
-          This section is a checklist, not a recommendation. We do not name a
-          best model. Use it to figure out which metadata to read on each
-          model card.
+          Define your target property and the structures you expect to
+          encounter. Use the{" "}
+          <Link href="/models" className="underline text-blue-600 dark:text-blue-400">
+            model directory
+          </Link>{" "}
+          to check element coverage and training data. A model trained on bulk
+          crystals may need further testing for a surface of the same material.
         </p>
+        <ul className="mt-4 space-y-3 list-disc pl-5 leading-relaxed">
+          <li>
+            <strong>Relaxing a crystal.</strong> Check the pretrained weights
+            and reference calculations for{" "}
+            <Link href="/models/mace_mp0" className="underline text-blue-600 dark:text-blue-400">
+              MACE-MP-0
+            </Link>{" "}
+            and{" "}
+            <Link href="/models/chgnet" className="underline text-blue-600 dark:text-blue-400">
+              CHGNet
+            </Link>
+            .{" "}
+            <Link href="/compare?models=mace_mp0,chgnet" className="underline text-blue-600 dark:text-blue-400">
+              Compare MACE-MP-0 and CHGNet
+            </Link>
+            , then test how closely each reproduces reference lattice
+            parameters and relative energies for your phases.
+          </li>
+          <li>
+            <strong>Training a potential for molecular dynamics.</strong>{" "}
+            <Link href="/compare?models=nequip,allegro" className="underline text-blue-600 dark:text-blue-400">
+              Compare NequIP and Allegro
+            </Link>{" "}
+            to explore message passing and strictly local interactions.
+            Train both on the same structures, compare forces on held-out
+            configurations and time a short trajectory on your hardware.
+          </li>
+        </ul>
         <div className="grid gap-4 sm:grid-cols-2 mt-6">
           {COMPARE_GROUPS.map((group) => (
             <div

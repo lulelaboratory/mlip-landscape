@@ -110,6 +110,8 @@ export default function ModelsTable({ models }: { models: ModelNode[] }) {
           m.label,
           m.author,
           m.category,
+          m.architecture ?? "",
+          m.architectureFamily ?? "",
           m.license ?? "",
           m.maintenance ?? "",
           String(m.year),
@@ -184,7 +186,7 @@ export default function ModelsTable({ models }: { models: ModelNode[] }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search name, data, theory…"
-            aria-label="Filter the model table by name, author, category, license, tag, elements, training dataset, or level of theory"
+            aria-label="Filter the model table by name, author, category, architecture, license, tag, elements, training dataset, or level of theory"
             className="w-full min-h-11 md:min-h-0 pl-9 pr-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-400 dark:focus:ring-blue-500"
           />
         </span>
@@ -427,11 +429,20 @@ export default function ModelsTable({ models }: { models: ModelNode[] }) {
                   className="px-3 py-2 font-medium text-slate-900 dark:text-slate-100"
                 >
                   <Link
-                    href={`/?model=${encodeURIComponent(m.id)}`}
-                    className="hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 rounded"
-                    itemProp="name"
+                    href={`/models/${encodeURIComponent(m.id)}`}
+                    prefetch={false}
+                    className="text-blue-700 dark:text-blue-300 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 rounded"
+                    itemProp="url"
                   >
-                    {m.label}
+                    <span itemProp="name">{m.label}</span>
+                  </Link>
+                  <Link
+                    href={`/?model=${encodeURIComponent(m.id)}`}
+                    prefetch={false}
+                    aria-label={`View ${m.label} on the map`}
+                    className="ml-2 text-xs font-normal text-slate-600 underline dark:text-slate-400"
+                  >
+                    Map
                   </Link>
                   {m.hostedUrl && (
                     <a href={m.hostedUrl} target="_blank" rel="noreferrer"
@@ -501,7 +512,7 @@ export default function ModelsTable({ models }: { models: ModelNode[] }) {
 
       <p className="hidden md:block mt-3 text-xs text-slate-500 dark:text-slate-400">
         Showing {sorted.length} of {models.length} models. Click a model name to
-        open it in the interactive landscape. Tick the checkboxes to compare
+        open its profile. Tick the checkboxes to compare
         models side by side.
       </p>
 
@@ -551,12 +562,21 @@ function ModelCard({
       <div className="flex items-start justify-between gap-2 pt-2">
         <h2 className="min-w-0 flex-1 text-lg font-semibold leading-tight">
           <Link
-            href={`/?model=${encodeURIComponent(model.id)}`}
+            href={`/models/${encodeURIComponent(model.id)}`}
+            prefetch={false}
             className="flex min-h-11 items-center rounded text-blue-700 hover:underline dark:text-blue-300"
           >
             {model.label}
           </Link>
         </h2>
+        <Link
+          href={`/?model=${encodeURIComponent(model.id)}`}
+          prefetch={false}
+          aria-label={`View ${model.label} on the map`}
+          className="flex min-h-11 items-center text-sm text-blue-700 underline dark:text-blue-300"
+        >
+          Map
+        </Link>
         {model.hostedUrl && (
           <a
             href={model.hostedUrl}
