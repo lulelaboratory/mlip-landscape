@@ -11271,6 +11271,59 @@
       "evidenceNotes": "2026-12-20 auto-update: arXiv ID 2612.23832 ('FACTO-ACKS2: A charge-density-informed machine learning interatomic potential for reactive electrode-electrolyte interfaces', submitted 2026-12-15, cond-mat.mtrl-sci), title and author list (Taiping Hu, Runze Liu, Li Fu, Chang Han, Siyuan Liu, Tianze Zheng, Sheng Gong, Bin Jin, Xinyan Wang, Wen Yan, Kuang Yu, Shenzhen Xu; recorded as 'Taiping Hu et al.') corroborated across multiple independent web-search passes (arXiv abs/pdf listings and a mirror). Direct fetch of arXiv blocked by network egress policy, so the full paper was not read. No public code repository found at review time, so paperUrl only and githubUrl absent. Builds on the FACTO architecture (arXiv 2611.03276); shares several authors. Training data / element set / accuracy-speed tiers not stated in the indexed abstract and left unset (prefer absent over a guess). longRange true from the nonlocal self-consistent ACKS2 electrostatic module named in the abstract; trainingScope domain_specific (electrode-electrolyte interfaces). 2026-12-20 consolidation: supersedes the duplicate FACTO-ACKS2 entry in unmerged auto-update PR #117; that entry's 'reciprocal-space charge density' training claim and its 'different author group from FACTO' note were not carried over (the first is unconfirmed; the second conflicts with the shared author list)."
     },
     {
+      "id": "grace_acks2",
+      "type": "node",
+      "category": "Equivariant",
+      "label": "GRACE-ACKS2",
+      "year": 2026,
+      "author": "Linus C. Erhard et al.",
+      "x": 12420,
+      "y": 320,
+      "desc": "Charge-aware MLIP merging the GRACE graph atomic cluster expansion potential with ACKS2 second-order charge equilibration; trained on DFT with fixed atom-centered external potentials, capturing metallic versus dielectric electronic response for electrochemistry.",
+      "paperUrl": "https://arxiv.org/abs/2612.30432",
+      "isNew": true,
+      "coverage": [
+        "electrochemical interfaces"
+      ],
+      "useCases": [
+        "electrochemistry",
+        "electrode-electrolyte interface MD",
+        "charge-transfer MD"
+      ],
+      "properties": [
+        "energy",
+        "forces"
+      ],
+      "maintenance": "experimental",
+      "lastReviewed": "2026-12-22",
+      "tags": [
+        "equivariant",
+        "ACE",
+        "GRACE",
+        "charge equilibration",
+        "ACKS2",
+        "electrostatics",
+        "electrochemistry"
+      ],
+      "supportsCharges": true,
+      "supportsSpins": null,
+      "elementsCovered": "—",
+      "equivariance": "constrained",
+      "architecture": "gnn",
+      "longRange": true,
+      "entityType": "trained_model",
+      "architectureFamily": "GRACE / ACE (Atomic Cluster Expansion)",
+      "trainingScope": "domain_specific",
+      "chargeSpinEvidence": "The abstract (arXiv 2612.30432) describes predicting electronegativities and hardnesses from GRACE descriptors and obtaining atomic charges by ACKS2 second-order charge equilibration, trained on DFT with fixed atom-centered external potentials, so supportsCharges recorded true; no spin conditioning is described (supportsSpins null). From the search-indexed abstract; full paper not fetched (arxiv.org blocked by network egress policy). A general element set is not stated in the abstract (demonstrated on Cu-water interfaces and solvated Fe ions), so elementsCovered left as '—'.",
+      "verificationStatus": "partially_verified",
+      "verifiedSources": [
+        "https://arxiv.org/abs/2612.30432"
+      ],
+      "lastVerifiedDate": "2026-12-22",
+      "verifiedBy": "llm_assisted",
+      "evidenceNotes": "2026-12-22 auto-update: arXiv ID 2612.30432 ('Machine learning interatomic potentials for electrochemistry: Merging GRACE with ACKS2 charge equilibration', physics.chem-ph, submitted ~2026-12-18), title, abstract and author list (Linus C. Erhard, Johannes Schörghuber, Liangzhao Huang, Yury Lysogorskiy, Aleix Comas-Vives, Ralf Drautz, Georg K. H. Madsen; recorded as 'Linus C. Erhard et al.') corroborated across multiple independent web-search passes (arXiv abs/pdf listings and papers.cool). Direct fetch of arXiv blocked by network egress policy, so the full paper was not read. Lysogorskiy and Drautz (ICAMS) are GRACE co-authors, cross-confirming the GRACE lineage stated in the title. No separate public code repository confirmed for the ACKS2 variant (GRACE itself lives at github.com/ICAMS/grace-tensorpotential), so paperUrl only and githubUrl absent. Abstract reports it predicts electronegativities/hardnesses from GRACE descriptors, obtains charges by ACKS2 charge equilibration, is trained on DFT with fixed atom-centered external potentials to capture metallic vs dielectric electronic response, and is applied to electrified copper-water interfaces and solvated iron ions; GRACE-QEq and GRACE-ACKS2 reported nearly identical potentials/induced charges on Cu. longRange true from the ACKS2 long-range electrostatics; trainingScope domain_specific (electrochemistry). Element set, accuracy/speed tiers and training datasets not stated in the indexed abstract and left unset (prefer absent over a guess)."
+    },
+    {
       "id": "iann",
       "type": "node",
       "category": "Equivariant",
@@ -12855,6 +12908,14 @@
       "description": "FACTO-ACKS2 couples the local equivariant FACTO potential with a nonlocal self-consistent ACKS2 electrostatic module to make it charge-density-informed for reactive electrode-electrolyte interfaces.",
       "edgeConfidence": "verified",
       "edgeSource": "https://arxiv.org/abs/2612.23832"
+    },
+    {
+      "from": "grace",
+      "to": "grace_acks2",
+      "label": "Adds ACKS2 charge equilibration",
+      "description": "GRACE-ACKS2 predicts electronegativities and hardnesses from GRACE descriptors and couples them to an ACKS2 second-order charge-equilibration module for electrochemistry, capturing metallic versus dielectric electronic response.",
+      "edgeConfidence": "verified",
+      "edgeSource": "https://arxiv.org/abs/2612.30432"
     }
   ]
 }
