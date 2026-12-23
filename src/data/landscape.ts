@@ -7428,6 +7428,45 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes:
       "2026-12-17 auto-update: arXiv 2612.16752 ('Force-Field-Aligned Equivariant Path Complex Neural Networks for Learning Interatomic Potentials'; authors Long Nguyen, Cuong Pham, Kelin Xia, Binh Nguyen) corroborated across multiple independent web-search passes (abstract/HTML listings and aggregator pages). EPiC is an E(3)-equivariant 'path complex' architecture lifting configurations into rank-0 atoms / rank-1 pairs / rank-2 angle paths / rank-3 torsion paths; reported experiments on MD17 / rMD17 and other force-field benchmarks. Recorded as entityType 'architecture' (a new backbone evaluated on benchmarks, not a released foundation model), so trainingScope and the foundation/speed/accuracy claim fields are left unset pending the full paper. supportsCharges/supportsSpins set null (not described in the snippets). Direct arXiv PDF fetch blocked by the session network egress policy, so the full paper was not read. No official public code repository found at review time — the github.com/SuthPhy2Ai/EPIC hit is a DIFFERENT, unrelated project (EPIC = Energy-Propagated Intrinsic Confidence, an uncertainty-quantification framework, arXiv 2611.00942) — so githubUrl is intentionally omitted rather than guessed; paperUrl only.",
   },
+  {
+    id: "grace_acks2",
+    type: "node",
+    category: "Equivariant",
+    label: "GRACE-ACKS2",
+    year: 2026,
+    author: "Erhard, Schörghuber, Lysogorskiy, Comas-Vives, Drautz, Madsen (ICAMS/TU Wien)",
+    x: 12420,
+    y: 320,
+    desc:
+      "Charge-aware electrochemistry MLIP coupling the GRACE graph-ACE potential with ACKS2 second-order charge equilibration (atom-condensed Kohn–Sham DFT); trained on DFT at fixed external potential to treat metals and insulators, with oxidation-state inputs separating Fe2+/Fe3+.",
+    githubUrl: "https://github.com/ICAMS/grace-tensorpotential",
+    paperUrl: "https://arxiv.org/abs/2612.30432",
+    isNew: true,
+    coverage: ["electrochemical interfaces", "solvated ions"],
+    useCases: ["electrochemistry MD", "electrode-electrolyte interfaces", "redox / reorganization energy"],
+    properties: ["energy", "forces"],
+    maintenance: "experimental",
+    lastReviewed: "2026-12-23",
+    trainingData: ["DFT at fixed external potential (Cu–water interfaces, solvated Fe ions)"],
+    tags: ["equivariant", "ACE", "graph", "charge equilibration", "ACKS2", "electrochemistry", "electrostatics"],
+    supportsCharges: true,
+    supportsSpins: null,
+    elementsCovered: "systems studied are Cu–water interfaces and solvated Fe ions (Cu, Fe, O, H); full element set not stated",
+    equivariance: "constrained",
+    architecture: "gnn",
+    longRange: true,
+    entityType: "trained_model",
+    architectureFamily: "GRACE / ACE (Atomic Cluster Expansion)",
+    trainingScope: "domain_specific",
+    chargeSpinEvidence:
+      "arXiv 2612.30432 couples GRACE descriptors (which predict atomic electronegativities and hardnesses) with ACKS2 (atom-condensed Kohn–Sham DFT to 2nd order) charge equilibration, giving environment-dependent atomic charges, charge transfer and long-range electrostatics; oxidation states are supplied as input, producing distinct diabatic surfaces for Fe2+ and Fe3+ and enabling a Fe2+/Fe3+ self-exchange reorganization-energy calculation. supportsCharges=true; no spin conditioning is described (supportsSpins null).",
+    verificationStatus: "partially_verified",
+    verifiedSources: ["https://arxiv.org/abs/2612.30432", "https://github.com/ICAMS/grace-tensorpotential"],
+    lastVerifiedDate: "2026-12-23",
+    verifiedBy: "llm_assisted",
+    evidenceNotes:
+      "2026-12-23 auto-update: arXiv 2612.30432 ('Machine learning interatomic potentials for electrochemistry: Merging GRACE with ACKS2 charge equilibration'; authors Linus C. Erhard, Johannes Schörghuber, Liangzhao Huang, Yury Lysogorskiy, Aleix Comas-Vives, Ralf Drautz, Georg K. H. Madsen; ICAMS Ruhr-University Bochum / TU Wien; submitted 2026-12-18, physics.chem-ph cross-listed cond-mat.mtrl-sci) corroborated across multiple independent web-search passes (arXiv abs/html/pdf listings and a mirror). GRACE-ACKS2 pairs the GRACE graph-ACE potential with the ACKS2 second-order charge-equilibration scheme (vs a GRACE-QEq baseline without ACKS2 bond softness); trained on DFT with fixed external potential so it treats both metals and insulators; demonstrated on Cu–water interfaces and solvated Fe ions. Recorded as a domain-specific trained_model (electrochemistry) in the GRACE/ACE family. Direct arXiv/mirror PDF fetch blocked by the session network egress policy, so the full paper was not read; claims are from the search-indexed abstract. No dedicated GRACE-ACKS2/GRACE-QEq code repository was found; githubUrl points at the canonical GRACE implementation (github.com/ICAMS/grace-tensorpotential, release v0.6.2, by GRACE co-authors Lysogorskiy & Drautz who also co-author this paper) — the ACKS2 extension itself was not separately confirmed public there. Training is on a custom fixed-potential DFT set (Cu–water, solvated Fe), not a named registry dataset, so trainedDatasets is left unset and only free-form trainingData provenance is recorded. accuracy/speed/foundation claim fields left unset (prefer absent over a guess).",
+  },
 ];
 
 export const INITIAL_EDGES: Edge[] = [
@@ -7442,6 +7481,7 @@ export const INITIAL_EDGES: Edge[] = [
   { from: "gemnet", to: "jmp", label: "Shared backbone", description: "JMP jointly pretrains a GemNet-OC backbone across multiple datasets with separate prediction heads.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/2310.16802" },
   { from: "bpnn", to: "ani_1", label: "Modified symmetry functions", description: "ANI-1 adapts the Behler–Parrinello network and its symmetry functions to encode the chemical environment of each atom.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/1610.08935" },
   { from: "ace", to: "grace", label: "Graph basis", description: "GRACE extends the atomic cluster expansion with graph basis functions that represent interactions beyond a single local environment.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/2311.16326" },
+  { from: "grace", to: "grace_acks2", label: "ACKS2 charge equilibration", description: "GRACE-ACKS2 couples the GRACE graph-ACE potential with ACKS2 second-order charge equilibration, using GRACE-predicted electronegativities and hardnesses to add charge transfer and long-range electrostatics for electrochemistry.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2612.30432" },
   { from: "gap", to: "snap", label: "Linear bispectrum model", description: "SNAP uses the bispectrum descriptors of the original GAP formulation and fits a linear model for atomic energies.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/1409.3880" },
   { from: "ani_1", to: "ani_1x", label: "Active learning", description: "ANI-1x updates ANI-1 with an actively selected training set built using disagreement among network predictions.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/1801.09319" },
   { from: "ani_1x", to: "ani_1ccx", label: "CCSD(T)* transfer", description: "The authors trained ANI-1ccx by fine-tuning ANI-1x networks on a smaller set of approximate CCSD(T)/CBS energies.", edgeConfidence: "verified", edgeSource: "https://doi.org/10.1038/s41467-019-10827-4" },
