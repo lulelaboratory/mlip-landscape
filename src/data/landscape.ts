@@ -7428,6 +7428,57 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes:
       "2026-12-17 auto-update: arXiv 2612.16752 ('Force-Field-Aligned Equivariant Path Complex Neural Networks for Learning Interatomic Potentials'; authors Long Nguyen, Cuong Pham, Kelin Xia, Binh Nguyen) corroborated across multiple independent web-search passes (abstract/HTML listings and aggregator pages). EPiC is an E(3)-equivariant 'path complex' architecture lifting configurations into rank-0 atoms / rank-1 pairs / rank-2 angle paths / rank-3 torsion paths; reported experiments on MD17 / rMD17 and other force-field benchmarks. Recorded as entityType 'architecture' (a new backbone evaluated on benchmarks, not a released foundation model), so trainingScope and the foundation/speed/accuracy claim fields are left unset pending the full paper. supportsCharges/supportsSpins set null (not described in the snippets). Direct arXiv PDF fetch blocked by the session network egress policy, so the full paper was not read. No official public code repository found at review time — the github.com/SuthPhy2Ai/EPIC hit is a DIFFERENT, unrelated project (EPIC = Energy-Propagated Intrinsic Confidence, an uncertainty-quantification framework, arXiv 2611.00942) — so githubUrl is intentionally omitted rather than guessed; paperUrl only.",
   },
+  {
+    id: "cathamip",
+    type: "node",
+    category: "Equivariant",
+    label: "CatHamIP",
+    year: 2026,
+    author: "Wakamiya, Ishikawa (ishikawa-group)",
+    x: 12700,
+    y: 150,
+    desc:
+      "Equivariant GNN for heterogeneous catalysis that jointly predicts energy, forces, stress and spin-polarized Kohn–Sham Hamiltonian/overlap matrices in a pseudo-atomic-orbital basis, from which DOS, d-band centers, magnetic moments and atomic charges are derived.",
+    githubUrl: "https://github.com/ishikawa-group/cathamip",
+    paperUrl: "https://arxiv.org/abs/2612.21401",
+    isNew: true,
+    coverage: ["heterogeneous catalysis", "transition-metal surfaces & adsorbates"],
+    useCases: ["catalysis screening", "electronic-structure prediction (Kohn–Sham Hamiltonian)", "d-band / DOS analysis"],
+    properties: ["energy", "forces", "stress", "magnetic_moment"],
+    frameworks: ["ASE"],
+    license: "GPL-3.0-or-later",
+    maintenance: "active",
+    lastReviewed: "2026-12-27",
+    lastUpdated: "2026-12-26",
+    trainingData: [
+      "DFT energies/forces/stresses + spin-independent Kohn–Sham Hamiltonians distilled from a general-purpose ML Hamiltonian model (pretraining)",
+      "spin-polarized DFT data for metal surfaces/adsorbates (fine-tuning)",
+      "CatHamIP dataset on Hugging Face (ishikawa-group/cathamip-data; OpenMX 4.0 pseudo-atomic-orbital reference)",
+    ],
+    tags: ["equivariant", "electronic Hamiltonian", "heterogeneous catalysis", "eSEN-type", "spin-polarized"],
+    supportsCharges: null,
+    supportsSpins: true,
+    elementsCovered:
+      "not enumerated in repo/paper snippets; focus is transition-metal catalyst surfaces and adsorbates (worked example: bcc Fe)",
+    chargeSpinEvidence:
+      "GitHub README (ishikawa-group/cathamip, fetched 2026-12-27) + arXiv:2612.21401 abstract (web search): CatHamIP handles spin-polarized Kohn–Sham Hamiltonians and reports magnetic moments (supportsSpins true); it derives atomic charges (Mulliken/Löwdin/Bader) as outputs from the predicted Hamiltonian but no total-charge input conditioning is documented, so supportsCharges is left null.",
+    equivariance: "constrained",
+    architecture: "gnn",
+    entityType: "trained_model",
+    architectureFamily: "CatHamIP (eSEN-type equivariant GNN; joint interatomic potential + electronic Hamiltonian)",
+    trainingScope: "domain_specific",
+    isFoundationModel: "unknown",
+    verificationStatus: "partially_verified",
+    verifiedSources: [
+      "https://github.com/ishikawa-group/cathamip",
+      "https://github.com/ishikawa-group/cathamip/releases",
+      "https://arxiv.org/abs/2612.21401",
+    ],
+    lastVerifiedDate: "2026-12-27",
+    verifiedBy: "llm_assisted",
+    evidenceNotes:
+      "2026-12-27 auto-update: the public GitHub repo ishikawa-group/cathamip was fetched in-session and its README read; releases v0.0.1 (2026-12-16) through v0.0.8 (2026-12-26) confirm active December 2026 development. CatHamIP (Catalysis Hamiltonian Interatomic Potential; authors Taishiro Wakamiya & Atsushi Ishikawa; arXiv:2612.21401) is a single equivariant GNN whose shared network is eSEN-type equivariant message passing (reported Lmax=6, 64 channels, 5 Å cutoff) with heads that jointly predict energy, forces, stress and spin-polarized Kohn–Sham Hamiltonian/overlap matrices in an OpenMX pseudo-atomic-orbital basis; from these it derives DOS, d-band centers, band structures, magnetic moments, COHP and Mulliken/Löwdin/Bader charges. License GPL-3.0-or-later; ASE calculator + TorchSim interfaces; dataset hosted on Hugging Face (ishikawa-group/cathamip-data). entityType trained_model (released weights, domain-specific to heterogeneous catalysis) so trainingScope domain_specific and isFoundationModel 'unknown'. elementsCovered left descriptive — the repo/paper snippets do not enumerate a supported element set (worked example bcc Fe). Direct arXiv fetch is blocked by the session network egress policy, so the full paper PDF was not read; the arXiv ID, title, authors and backbone/architecture details were corroborated across multiple independent web searches, and the model/license/release timeline were verified directly on GitHub.",
+  },
 ];
 
 export const INITIAL_EDGES: Edge[] = [
@@ -7505,4 +7556,5 @@ export const INITIAL_EDGES: Edge[] = [
   { from: "pet", to: "pet_uafd", label: "Experimental calibration", description: "PET-UAFD calibrates an ensemble of Point Edge Transformer models trained on different DFT references against experimental data.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/pdf/2604.24607#page=4" },
   { from: "matris", to: "matris_moe", label: "Mixture of experts", description: "MatRIS-MoE scales the MatRIS architecture with sparse experts for joint training across multiple domains.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/html/2604.15821v1" },
   { from: "facto", to: "facto_acks2", label: "Adds self-consistent electrostatics", description: "FACTO-ACKS2 couples the local equivariant FACTO potential with a nonlocal self-consistent ACKS2 electrostatic module to make it charge-density-informed for reactive electrode-electrolyte interfaces.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2612.23832" },
+  { from: "esen", to: "cathamip", label: "eSEN-type backbone", description: "CatHamIP's shared equivariant message-passing network is eSEN-type (reported Lmax=6, 64 channels, 5 Å cutoff), extended with heads for the Kohn–Sham Hamiltonian and overlap matrices alongside energy/forces/stress.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2612.21401" },
 ];
