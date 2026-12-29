@@ -7428,6 +7428,46 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes:
       "2026-12-17 auto-update: arXiv 2612.16752 ('Force-Field-Aligned Equivariant Path Complex Neural Networks for Learning Interatomic Potentials'; authors Long Nguyen, Cuong Pham, Kelin Xia, Binh Nguyen) corroborated across multiple independent web-search passes (abstract/HTML listings and aggregator pages). EPiC is an E(3)-equivariant 'path complex' architecture lifting configurations into rank-0 atoms / rank-1 pairs / rank-2 angle paths / rank-3 torsion paths; reported experiments on MD17 / rMD17 and other force-field benchmarks. Recorded as entityType 'architecture' (a new backbone evaluated on benchmarks, not a released foundation model), so trainingScope and the foundation/speed/accuracy claim fields are left unset pending the full paper. supportsCharges/supportsSpins set null (not described in the snippets). Direct arXiv PDF fetch blocked by the session network egress policy, so the full paper was not read. No official public code repository found at review time — the github.com/SuthPhy2Ai/EPIC hit is a DIFFERENT, unrelated project (EPIC = Energy-Propagated Intrinsic Confidence, an uncertainty-quantification framework, arXiv 2611.00942) — so githubUrl is intentionally omitted rather than guessed; paperUrl only.",
   },
+  {
+    id: "mace_mpc",
+    type: "node",
+    category: "Equivariant",
+    label: "MACE-MPC",
+    year: 2026,
+    author: "Tiwari, Rishu, Tiwari, Karmakar (IIT Delhi)",
+    x: 12700,
+    y: 320,
+    desc:
+      "Short-range MACE (v0.3.14) equivariant message-passing potential retrained for monolayer-protected metal nanoclusters, fit to 17,143 DFT configurations spanning >1000 Au/Ag/Cu-based cluster identities and 20 elements; transferable across metal cores and ligand chemistries.",
+    paperUrl: "https://arxiv.org/abs/2612.34656",
+    isNew: true,
+    coverage: ["metal nanoclusters", "gold–thiolate nanoclusters"],
+    useCases: ["nanocluster MD", "intercluster reaction dynamics", "atomically precise nanocluster screening"],
+    properties: ["energy", "forces"],
+    tags: ["equivariant", "MACE", "nanoclusters", "domain-specific"],
+    supportsCharges: null,
+    supportsSpins: null,
+    elementsCovered: "20 elements (Au/Ag/Cu-based nanocluster cores and their protecting-ligand chemistry)",
+    trainingData: ["Bespoke DFT dataset: 17,143 labeled configurations over >1000 monolayer-protected-cluster (MPC) identities — Au/Ag/Cu cores, heterometallic compositions and diverse protecting ligands (20 elements)"],
+    equivariance: "constrained",
+    architecture: "gnn",
+    longRange: false,
+    entityType: "trained_model",
+    architectureFamily: "MACE",
+    trainingScope: "domain_specific",
+    isFoundationModel: false,
+    accuracyTier: "high",
+    accuracyEvidence:
+      "arXiv 2612.34656 abstract/HTML (web-search corroborated 2026-12-29; direct arXiv fetch egress-blocked): on a held-out set of 98 monolayer-protected clusters the authors report energy MAE 1.08–2.00 meV/atom and force MAE 16.47–26.80 meV/Å, generally outperforming general-purpose MACE foundation models on the tested nanocluster benchmarks. Developer-reported preprint numbers; not independently reproduced.",
+    benchmarkContext:
+      "Held-out set of 98 monolayer-protected clusters (energy/force MAE) and comparison against general-purpose MACE foundation models on nanocluster benchmarks.",
+    verificationStatus: "partially_verified",
+    verifiedSources: ["https://arxiv.org/abs/2612.34656"],
+    lastVerifiedDate: "2026-12-29",
+    verifiedBy: "llm_assisted",
+    evidenceNotes:
+      "2026-12-29 auto-update: arXiv 2612.34656 ('MACE-MPC: A Transferable Machine-Learning Interatomic Potential for Monolayer-Protected Metal Nanoclusters'; authors Vikas Tiwari, Rishu, Vishwas Tiwari, Tarak Karmakar; IIT Delhi / Karmakar group; submitted ~2026-12-21) corroborated across multiple independent web-search passes (arXiv abstract/HTML/PDF listings and aggregator pages). MACE-MPC is a short-range equivariant message-passing potential built on the MACE framework (v0.3.14) and retrained on a bespoke DFT dataset of 17,143 configurations spanning >1000 monolayer-protected-cluster identities (Au/Ag/Cu-based cores, heterometallic compositions, diverse protecting ligands) across 20 chemical elements. Recorded as entityType 'trained_model' / architectureFamily 'MACE' / trainingScope 'domain_specific'; isFoundationModel false because it is explicitly a domain-specific potential contrasted with general-purpose MACE foundation models. supportsCharges/supportsSpins set null (not described). trainedDatasets left unset — the MPC training set is bespoke and not in the registry, so it is kept as free-form trainingData only. No public code repository or released weights were located at review time, so githubUrl is intentionally omitted (paperUrl only) rather than guessed. Direct arXiv PDF fetch was blocked by the session network egress policy, so the full paper was not read and the accuracy numbers are author-reported.",
+  },
 ];
 
 export const INITIAL_EDGES: Edge[] = [
@@ -7455,6 +7495,7 @@ export const INITIAL_EDGES: Edge[] = [
   { from: "aimnet2", to: "aceff", label: "Charge equilibration", description: "AceFF-2 adapts AIMNet2’s charge equilibration and long-range Coulomb treatment within its TensorNet2 architecture.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/html/2601.00581v1" },
   { from: "mace", to: "mace_osaka26", label: "Heavy elements", description: "MACE-Osaka26 uses the MACE architecture and adds HE26 heavy-element data to the MACE-Osaka24 training set.", edgeConfidence: "verified", edgeSource: "https://github.com/qiqb-osaka/mace-osaka26" },
   { from: "mace", to: "mace_mag", label: "Magnetic moments", description: "Magnetic MACE extends MACE with atomic magnetic moments that rotate alongside atomic positions.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/html/2604.08143v1" },
+  { from: "mace", to: "mace_mpc", label: "Nanocluster specialization", description: "MACE-MPC retrains the MACE architecture on a monolayer-protected-cluster dataset, giving a transferable short-range potential across Au/Ag/Cu cores and their protecting-ligand chemistries.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2612.34656" },
   { from: "allegro", to: "allegro_moe", label: "Mixture of experts", description: "Allegro-MoE uses Allegro networks of different capacities as local experts for different regions of a simulation.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2604.26143" },
   { from: "spookynet", to: "gems", label: "SpookyNet backbone", description: "GEMS uses SpookyNet to model biomolecular interactions, including explicit dispersion and electrostatics.", edgeConfidence: "verified", edgeSource: "https://www.science.org/doi/10.1126/sciadv.adn4397" },
   { from: "mace", to: "mace_mh1", label: "Multi-head replay", description: "MACE-MH-1 modifies how MACE shares weights across elements and trains multiple prediction heads with replay across chemical domains.", edgeConfidence: "verified", edgeSource: "https://arxiv.org/abs/2510.25380" },
