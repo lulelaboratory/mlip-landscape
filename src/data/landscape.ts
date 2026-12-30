@@ -7428,6 +7428,41 @@ export const INITIAL_NODES: AnyNode[] = [
     evidenceNotes:
       "2026-12-17 auto-update: arXiv 2612.16752 ('Force-Field-Aligned Equivariant Path Complex Neural Networks for Learning Interatomic Potentials'; authors Long Nguyen, Cuong Pham, Kelin Xia, Binh Nguyen) corroborated across multiple independent web-search passes (abstract/HTML listings and aggregator pages). EPiC is an E(3)-equivariant 'path complex' architecture lifting configurations into rank-0 atoms / rank-1 pairs / rank-2 angle paths / rank-3 torsion paths; reported experiments on MD17 / rMD17 and other force-field benchmarks. Recorded as entityType 'architecture' (a new backbone evaluated on benchmarks, not a released foundation model), so trainingScope and the foundation/speed/accuracy claim fields are left unset pending the full paper. supportsCharges/supportsSpins set null (not described in the snippets). Direct arXiv PDF fetch blocked by the session network egress policy, so the full paper was not read. No official public code repository found at review time — the github.com/SuthPhy2Ai/EPIC hit is a DIFFERENT, unrelated project (EPIC = Energy-Propagated Intrinsic Confidence, an uncertainty-quantification framework, arXiv 2611.00942) — so githubUrl is intentionally omitted rather than guessed; paperUrl only.",
   },
+  {
+    id: "carnet_m",
+    type: "node",
+    category: "Equivariant",
+    label: "CarNet-M",
+    year: 2026,
+    author: "M. Zhang, Y. Zhou, Q. Chen, L. Deng, M. Wen",
+    x: 12420,
+    y: 320,
+    desc:
+      "Equivariant potential for magnetic and nonmagnetic materials from irreducible Cartesian tensors of atomic positions and local magnetic moments, obeying spatial and time-reversal symmetry. Predicts energy, atomic/magnetic forces and stress; nonmagnetic form when moments vanish.",
+    paperUrl: "https://arxiv.org/abs/2612.42249",
+    isNew: true,
+    coverage: ["magnetic materials", "alloys"],
+    useCases: ["magnetic materials MD", "Curie temperature / magnetostructural transitions"],
+    properties: ["energy", "forces", "stress"],
+    maintenance: "experimental",
+    lastReviewed: "2026-12-30",
+    tags: ["equivariant", "Cartesian tensors", "magnetic", "spin", "time-reversal"],
+    supportsCharges: null,
+    supportsSpins: true,
+    chargeSpinEvidence:
+      "arXiv 2612.42249 abstract: CarNet-M takes local magnetic moment vectors as inputs alongside atomic positions and predicts magnetic forces in addition to atomic forces, i.e. it is explicitly spin/magnetic-moment conditioned (developer-reported preprint; not independently reproduced).",
+    elementsCovered: "demonstrated on Fe, Al, Cr, N, Pd (FeAl, CrN, FePd and iron benchmarks)",
+    equivariance: "constrained",
+    architecture: "gnn",
+    entityType: "architecture",
+    architectureFamily: "CarNet-M (equivariant irreducible-Cartesian-tensor magnetic potential)",
+    verificationStatus: "partially_verified",
+    verifiedSources: ["https://arxiv.org/abs/2612.42249"],
+    lastVerifiedDate: "2026-12-30",
+    verifiedBy: "llm_assisted",
+    evidenceNotes:
+      "2026-12-30 auto-update: arXiv 2612.42249 ('Magnetic Interatomic Potentials with Equivariant Cartesian Tensor Networks'; authors Mingxiang Zhang, Yang Zhou, Qun Chen, Longjiang Deng, Mingjian Wen; cond-mat.mtrl-sci; submitted ~2026-12-25) corroborated across multiple independent web-search passes and the paper's abstract read from public arXiv-tracker mirrors (exopoiesis/arxiv-radar-physics, mcox3406/atomistic-simulation-paper-feed 2026-12-29). CarNet-M is an E(3)-equivariant interatomic potential that builds irreducible Cartesian tensors from relative atomic positions and local magnetic moment vectors while respecting spatial and time-reversal symmetry; it predicts energies, atomic and magnetic forces and stress, and reduces to its nonmagnetic form when moments vanish (so it can be pretrained without magnetic labels, e.g. on MatPES). Reported to outperform mMACE and mMTP on FeAl, CrN and FePd, and in iron to capture the effect of atomic motion on the Curie temperature and (with refinement) the pressure-induced bcc->hcp magnetostructural transition. Recorded as entityType 'architecture' (a new backbone with benchmark demonstrations, not a released foundation model), so trainingScope and the foundation/speed/accuracy claim fields are left unset pending the full paper; supportsSpins true (explicit magnetic-moment conditioning), supportsCharges null (charge handling not described). author stored as paper-author initials rather than an institution because affiliations were not in the verified sources. Direct arXiv PDF fetch blocked by the session network egress policy, so the full paper was not read, and no public code repository was found at review time (searched GitHub incl. the authors' mjwen org), so githubUrl is intentionally omitted rather than guessed; paperUrl only. Numbers are preprint/author-reported, not independently reproduced.",
+  },
 ];
 
 export const INITIAL_EDGES: Edge[] = [
