@@ -12401,6 +12401,61 @@
       "lastVerifiedDate": "2026-12-28",
       "verifiedBy": "llm_assisted",
       "evidenceNotes": "arXiv:2612.21401 ('CatHamIP: A Unified Machine Learning Interatomic Potential and Electronic Hamiltonian Model for Heterogeneous Catalysis'; authors Taishiro Wakamiya & Atsushi Ishikawa) and the public GitHub repo ishikawa-group/cathamip both corroborated via independent web search (arXiv abs/html + the repo README fetched in-session on 2026-12-28). CatHamIP is a single equivariant GNN whose shared network is eSEN-type equivariant message passing (reported Lmax=6, 64 channels, 5 Å cutoff) with heads that jointly predict energy, forces, stress and spin-polarized Kohn–Sham Hamiltonian/overlap matrices in an OpenMX 4.0 pseudo-atomic-orbital basis (non-SCF part H0 + SCF correction ΔH); from these it derives DOS, d-band centers, band structures, magnetic moments, COHP and Mulliken/Löwdin/Bader charges. Reported to cover 77 elements and to match two standalone models with 42.3% fewer parameters (e.g. H2 dissociation on Cu(111)). License GPL-3.0-or-later; ASE calculator + TorchSim interfaces; dataset on Hugging Face (ishikawa-group/cathamip-data). entityType trained_model (released weights, domain-specific to heterogeneous catalysis) so trainingScope domain_specific and isFoundationModel 'unknown'. supportsCharges left null (charges are outputs, no total-charge input conditioning documented). Direct arXiv PDF fetch blocked by the session network egress policy, so the full paper was not read; the GitHub repo is outside this session's configured scope so it was read via web fetch rather than the GitHub API. 2026-12-28 consolidation: re-verified title/authors/arXiv ID/repo via independent web search and consolidated from unmerged auto-update PR #125 into this review PR."
+    },
+    {
+      "id": "mace_mpc",
+      "type": "node",
+      "category": "Equivariant",
+      "label": "MACE-MPC",
+      "year": 2026,
+      "author": "Tiwari, Rishu, Tiwari, Karmakar (IIT Delhi)",
+      "x": 12700,
+      "y": 320,
+      "desc": "Short-range MACE (v0.3.14) equivariant message-passing potential retrained for monolayer-protected metal nanoclusters, fit to 17,143 DFT configurations spanning >1000 Au/Ag/Cu-based cluster identities and 20 elements; transferable across metal cores and ligand chemistries.",
+      "paperUrl": "https://arxiv.org/abs/2612.34656",
+      "isNew": true,
+      "coverage": [
+        "metal nanoclusters",
+        "gold–thiolate nanoclusters"
+      ],
+      "useCases": [
+        "nanocluster MD",
+        "intercluster reaction dynamics",
+        "atomically precise nanocluster screening"
+      ],
+      "properties": [
+        "energy",
+        "forces"
+      ],
+      "tags": [
+        "equivariant",
+        "MACE",
+        "nanoclusters",
+        "domain-specific"
+      ],
+      "supportsCharges": null,
+      "supportsSpins": null,
+      "elementsCovered": "20 elements (Au/Ag/Cu-based nanocluster cores and their protecting-ligand chemistry)",
+      "trainingData": [
+        "Bespoke DFT dataset: 17,143 labeled configurations over >1000 monolayer-protected-cluster (MPC) identities — Au/Ag/Cu cores, heterometallic compositions and diverse protecting ligands (20 elements)"
+      ],
+      "equivariance": "constrained",
+      "architecture": "gnn",
+      "longRange": false,
+      "entityType": "trained_model",
+      "architectureFamily": "MACE",
+      "trainingScope": "domain_specific",
+      "isFoundationModel": false,
+      "accuracyTier": "high",
+      "accuracyEvidence": "arXiv 2612.34656 abstract/HTML (web-search corroborated 2026-12-29; direct arXiv fetch egress-blocked): on a held-out set of 98 monolayer-protected clusters the authors report energy MAE 1.08–2.00 meV/atom and force MAE 16.47–26.80 meV/Å, generally outperforming general-purpose MACE foundation models on the tested nanocluster benchmarks. Developer-reported preprint numbers; not independently reproduced.",
+      "benchmarkContext": "Held-out set of 98 monolayer-protected clusters (energy/force MAE) and comparison against general-purpose MACE foundation models on nanocluster benchmarks.",
+      "verificationStatus": "partially_verified",
+      "verifiedSources": [
+        "https://arxiv.org/abs/2612.34656"
+      ],
+      "lastVerifiedDate": "2026-12-29",
+      "verifiedBy": "llm_assisted",
+      "evidenceNotes": "2026-12-29 auto-update: arXiv 2612.34656 ('MACE-MPC: A Transferable Machine-Learning Interatomic Potential for Monolayer-Protected Metal Nanoclusters'; authors Vikas Tiwari, Rishu, Vishwas Tiwari, Tarak Karmakar; IIT Delhi / Karmakar group; submitted ~2026-12-21) corroborated across multiple independent web-search passes (arXiv abstract/HTML/PDF listings and aggregator pages). MACE-MPC is a short-range equivariant message-passing potential built on the MACE framework (v0.3.14) and retrained on a bespoke DFT dataset of 17,143 configurations spanning >1000 monolayer-protected-cluster identities (Au/Ag/Cu-based cores, heterometallic compositions, diverse protecting ligands) across 20 chemical elements. Recorded as entityType 'trained_model' / architectureFamily 'MACE' / trainingScope 'domain_specific'; isFoundationModel false because it is explicitly a domain-specific potential contrasted with general-purpose MACE foundation models. supportsCharges/supportsSpins set null (not described). trainedDatasets left unset — the MPC training set is bespoke and not in the registry, so it is kept as free-form trainingData only. No public code repository or released weights were located at review time, so githubUrl is intentionally omitted (paperUrl only) rather than guessed. Direct arXiv PDF fetch was blocked by the session network egress policy, so the full paper was not read and the accuracy numbers are author-reported."
     }
   ],
   "groups": [
@@ -12624,6 +12679,14 @@
       "description": "Magnetic MACE extends MACE with atomic magnetic moments that rotate alongside atomic positions.",
       "edgeConfidence": "verified",
       "edgeSource": "https://arxiv.org/html/2604.08143v1"
+    },
+    {
+      "from": "mace",
+      "to": "mace_mpc",
+      "label": "Nanocluster specialization",
+      "description": "MACE-MPC retrains the MACE architecture on a monolayer-protected-cluster dataset, giving a transferable short-range potential across Au/Ag/Cu cores and their protecting-ligand chemistries.",
+      "edgeConfidence": "verified",
+      "edgeSource": "https://arxiv.org/abs/2612.34656"
     },
     {
       "from": "allegro",
